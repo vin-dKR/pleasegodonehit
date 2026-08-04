@@ -3,16 +3,13 @@ compatibility_date = "2026-08-04"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "./dist"
 
-# D1 database binding. Create it once with:
-#   wrangler d1 create pleasegodonehit
-# then paste the returned database_id below.
+# D1 database binding.
 [[d1_databases]]
 binding = "DB"
 database_name = "pleasegodonehit"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "4b95f9c5-d555-421e-8099-94329a5403da"
 migrations_dir = "migrations"
 
-# Secret guarding the seed/long-run entry points. Set for real with:
-#   wrangler pages secret put ADMIN_SECRET
-[vars]
-ADMIN_SECRET = "dev-secret-change-me"
+# ADMIN_SECRET guards the seed/long-run entry points. It is intentionally NOT
+# committed here. Locally it is read from .dev.vars (git-ignored); in production
+# set it as a real secret:  wrangler pages secret put ADMIN_SECRET
