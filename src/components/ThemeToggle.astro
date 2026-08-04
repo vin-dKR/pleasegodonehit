@@ -1,0 +1,46 @@
+---
+// Theme toggle button. Persists to localStorage (instant) and best-effort to
+// the server so the preference survives across devices. Size variants match the
+// two placements (nav vs dashboard topbar).
+interface Props {
+  size?: number;
+}
+const { size = 38 } = Astro.props;
+---
+
+<button
+  type="button"
+  data-theme-toggle
+  class="grid place-items-center rounded-[10px] border border-line bg-surface text-text cursor-pointer"
+  style={`width:${size}px;height:${size}px;`}
+  title="Toggle theme"
+  aria-label="Toggle theme"
+>
+  <span data-theme-icon>☀</span>
+</button>
+
+<script>
+  function paint(theme: string) {
+    document.documentElement.dataset.theme = theme;
+    document.querySelectorAll<HTMLElement>("[data-theme-icon]").forEach((el) => {
+      el.textContent = theme === "dark" ? "☀" : "☾";
+    });
+  }
+
+  // Sync icon with whatever the pre-paint boot script already applied.
+  paint(document.documentElement.dataset.theme || "dark");
+
+  document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = (document.documentElement.dataset.theme || "dark") === "dark" ? "light" : "dark";
+      localStorage.setItem("pgoh-theme", next);
+      paint(next);
+      // Best-effort persistence; UI never blocks on it.
+      fetch("/api/theme", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ theme: next }),
+      }).catch(() => {});
+    });
+  });
+</script>

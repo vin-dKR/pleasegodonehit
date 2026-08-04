@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+/* Design tokens. Semantic vars live on :root and flip for light mode; Tailwind
+   maps them via `@theme inline` so utilities like `bg-bg`/`text-acc` resolve to
+   the live var and follow the [data-theme] switch at runtime. */
+:root {
+  --bg: #0c0c10;
+  --surface: #15151c;
+  --card: #1a1a23;
+  --text: #f4f3ef;
+  --muted: #92919f;
+  --line: #262630;
+  --acc: #d6f44a;
+  --acc-ink: #15170a;
+  --vio: #a78bfa;
+  --ok: #5be38a;
+  --warn: #f4b14a;
+  --nav-bg: rgba(12, 12, 16, 0.82);
+}
+
+:root[data-theme="light"] {
+  --bg: #f5f4ee;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --text: #16151b;
+  --muted: #67667a;
+  --line: #e3e1d7;
+  --acc: #a6cc12;
+  --acc-ink: #171a08;
+  --vio: #6d52d6;
+  --ok: #1fa75b;
+  --warn: #c98a1f;
+  --nav-bg: rgba(245, 244, 238, 0.85);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-acc: var(--acc);
+  --color-acc-ink: var(--acc-ink);
+  --color-vio: var(--vio);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+
+  --font-display: "Unbounded", sans-serif;
+  --font-sans: "Instrument Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --animate-floaty: floaty 5s ease-in-out infinite;
+  --animate-rise: riseIn 0.7s ease both;
+  --animate-fade-up: fadeUp 0.4s ease;
+  --animate-bar-grow: barGrow 0.6s ease both;
+  --animate-marquee: marquee 26s linear infinite;
+}
+
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes barGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(214, 244, 74, 0.45); } 100% { box-shadow: 0 0 0 18px rgba(214, 244, 74, 0); } }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-sans); overflow-x: hidden; }
+
+/* Branded component classes — the repeated, color-mix-heavy patterns from the
+   source design, kept here so the markup stays legible. WHY: Tailwind can't
+   express these color-mix borders/glows cleanly inline. */
+@layer components {
+  .pulse-dot { animation: pulseRing 1.8s infinite; }
+
+  .btn-acc {
+    background: var(--acc); color: var(--acc-ink); font-weight: 700;
+    border: none; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-acc:hover { transform: translateY(-2px); box-shadow: 0 10px 30px color-mix(in oklch, var(--acc) 38%, transparent); }
+
+  .btn-ghost {
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    transition: border-color 0.15s ease; cursor: pointer;
+  }
+  .btn-ghost:hover { border-color: var(--muted); }
+
+  /* Card that lifts + gains an accent-tinted border on hover. */
+  .lift { transition: transform 0.15s ease, border-color 0.15s ease; }
+  .lift:hover { transform: translateY(-3px); border-color: color-mix(in oklch, var(--acc) 45%, var(--line)); }
+
+  .field { transition: border-color 0.15s ease; }
+  .field:focus { outline: none; border-color: var(--acc); }
+
+  .nav-link { color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
+  .nav-link:hover { color: var(--text); }
+}

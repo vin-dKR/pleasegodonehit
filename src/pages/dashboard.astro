@@ -1,0 +1,309 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { getDb } from "../lib/db";
+import { getSettings } from "../lib/settings";
+import { listAccounts, listAccountGroups } from "../lib/accounts";
+import { listVideos } from "../lib/videos";
+import { getAnalytics } from "../lib/analytics";
+import { getCalendar } from "../lib/calendar";
+import { PLATFORMS } from "../lib/platforms";
+import { toMessage } from "../lib/errors";
+
+// Edge: read the D1 binding, fan out to the lib layer, and shape the view model.
+// Each read is independent — one empty/failing table shouldn't blank the page.
+const db = getDb(Astro.locals.runtime.env.DB);
+
+async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    console.error("dashboard load:", toMessage(e));
+    return fallback;
+  }
+}
+
+const [settings, accounts, groups, videos, analytics, calendar] = await Promise.all([
+  safe(() => getSettings(db), { theme: "dark" as const, plan: "starter" as const, blastsUsed: 0, blastsLimit: 10 }),
+  safe(() => listAccounts(db), []),
+  safe(() => listAccountGroups(db), []),
+  safe(() => listVideos(db), []),
+  safe(() => getAnalytics(db), { stats: [], chartBars: [], platformStats: [] }),
+  safe(() => getCalendar(db), []),
+]);
+
+// Destinations for the upload screen: real connected-account counts per platform,
+// keyed by the 2-letter badge that both accounts and PLATFORMS share.
+const countsByInitial: Record<string, number> = {};
+for (const a of accounts) countsByInitial[a.initial] = (countsByInitial[a.initial] ?? 0) + 1;
+
+const defaultSelected = new Set(["youtube", "instagram", "tiktok"]);
+const destinations = PLATFORMS.map((p) => ({
+  key: p.key,
+  initial: p.initial,
+  name: p.label,
+  color: p.color,
+  format: p.format,
+  accounts: countsByInitial[p.initial] ?? 0,
+  selected: defaultSelected.has(p.key),
+}));
+
+const blastPct = settings.blastsLimit > 0 ? Math.min(100, Math.round((settings.blastsUsed / settings.blastsLimit) * 100)) : 0;
+const targetVideoId = videos[0]?.id ?? "";
+const masterTitle = videos.find((v) => v.status === "Draft")?.title ?? "I tried posting to 50 accounts at once…";
+
+const navItems = [
+  { key: "upload", icon: "⇪", label: "Upload" },
+  { key: "accounts", icon: "👥", label: "Accounts" },
+  { key: "analytics", icon: "📊", label: "Analytics" },
+  { key: "library", icon: "🎬", label: "Library" },
+  { key: "calendar", icon: "📅", label: "Calendar" },
+];
+const screenTitles: Record<string, string> = {
+  upload: "Upload & Distribute",
+  accounts: "Connected accounts",
+  analytics: "Analytics",
+  library: "Video library",
+  calendar: "Content calendar",
+};
+
+const clientConfig = {
+  targetVideoId,
+  destinations: destinations.map((d) => ({ key: d.key, accounts: d.accounts, selected: d.selected })),
+  screenTitles,
+};
+---
+
+<BaseLayout title="PleaseGodOneHit — Dashboard">
+  <div class="flex min-h-screen bg-bg text-text">
+    <!-- SIDEBAR -->
+    <aside class="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-line bg-surface">
+      <a href="/" class="flex items-center gap-2.5 border-b border-line px-[18px] py-5 text-text no-underline">
+        <div class="grid h-[30px] w-[30px] place-items-center rounded-lg bg-acc text-sm" style="transform:rotate(-6deg);">🙏</div>
+        <div class="font-display text-[12.5px] font-bold">PleaseGod<span class="text-acc">OneHit</span></div>
+      </a>
+      <nav class="flex flex-1 flex-col gap-1 p-3">
+        {navItems.map((n) => (
+          <button
+            type="button"
+            data-nav={n.key}
+            class="flex cursor-pointer items-center gap-3 rounded-[10px] border-none px-3.5 py-[11px] text-left text-sm font-semibold"
+            style={n.key === "upload" ? "background:var(--acc);color:var(--acc-ink);" : "background:transparent;color:var(--muted);"}
+          >
+            <span class="text-base">{n.icon}</span>{n.label}
+          </button>
+        ))}
+      </nav>
+      <div class="border-t border-line p-3.5">
+        <div class="rounded-xl border border-line bg-card p-3.5">
+          <div class="font-mono text-[10.5px] text-muted">{settings.plan.toUpperCase()} PLAN</div>
+          <div class="mt-1.5 text-[13px] font-semibold">{settings.blastsUsed} / {settings.blastsLimit} blasts used</div>
+          <div class="mt-2 h-[5px] overflow-hidden rounded-full bg-line">
+            <div class="h-full rounded-full bg-acc" style={`width:${blastPct}%;`}></div>
+          </div>
+          <button type="button" class="mt-3 w-full cursor-pointer rounded-lg border-none bg-acc py-[9px] text-[12.5px] font-bold text-acc-ink">Upgrade to Pro</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="min-w-0 flex-1">
+      <!-- Topbar -->
+      <div class="flex items-center justify-between border-b border-line" style="padding:14px clamp(16px,3.5vw,32px);">
+        <div data-screen-title class="font-display text-[17px] font-bold tracking-[-0.01em]">{screenTitles.upload}</div>
+        <div class="flex items-center gap-3">
+          <ThemeToggle size={36} />
+          <div class="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface py-1.5 pl-1.5 pr-3">
+            <div class="grid h-[26px] w-[26px] place-items-center rounded-lg text-xs font-bold text-white" style="background:var(--vio);">R</div>
+            <div class="text-[13px] font-semibold">Rahul</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ UPLOAD & DISTRIBUTE ═══ -->
+      <div data-screen="upload" class="animate-fade-up grid gap-6" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px); grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));">
+        <div class="flex flex-col gap-5">
+          <div class="cursor-pointer rounded-2xl bg-surface px-8 py-12 text-center" style="border:2px dashed color-mix(in oklch, var(--acc) 45%, var(--line));">
+            <div class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--acc) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">⇪</div>
+            <div class="mt-[18px] font-display text-base font-bold">Drop your next banger</div>
+            <div class="mt-2 text-[13.5px] text-muted">MP4, MOV up to 4GB · or <span class="font-semibold text-acc">browse files</span></div>
+          </div>
+          <div class="rounded-2xl border border-line bg-card p-6">
+            <div class="mb-4 text-sm font-bold">Post details</div>
+            <label class="mb-1.5 block font-mono text-[11px] text-muted">MASTER TITLE</label>
+            <input class="field w-full rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text" value={masterTitle} />
+            <label class="mb-1.5 mt-4 block font-mono text-[11px] text-muted">DESCRIPTION</label>
+            <textarea rows="3" class="field w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text">The experiment nobody asked for. Results at the end 👀</textarea>
+            <div class="mt-4 flex items-center gap-2.5 rounded-[10px] px-3.5 py-3" style="background:color-mix(in oklch, var(--vio) 10%, var(--surface)); border:1px solid color-mix(in oklch, var(--vio) 30%, transparent);">
+              <span class="text-base">🧠</span>
+              <div class="text-[13px] text-muted"><strong class="text-text">AI remix is on</strong> — titles, captions &amp; hashtags will be rewritten natively per platform.</div>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col gap-3.5">
+          <div class="rounded-2xl border border-line bg-card p-5">
+            <div class="mb-3.5 flex items-center justify-between">
+              <div class="text-sm font-bold">Destinations</div>
+              <div data-selected-count class="font-mono text-[11px] text-acc">0 ACCOUNTS</div>
+            </div>
+            <div class="flex flex-col gap-2.5">
+              {destinations.map((d) => (
+                <button
+                  type="button"
+                  data-dest={d.key}
+                  data-count={d.accounts}
+                  data-on={d.selected ? "1" : "0"}
+                  class="flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface px-3.5 py-3 text-left text-text"
+                  style={`border-color:${d.selected ? "color-mix(in oklch, var(--acc) 55%, var(--line))" : "var(--line)"};`}
+                >
+                  <div class="grid h-8 w-8 place-items-center rounded-[9px] text-xs font-extrabold text-white" style={`background:${d.color};`}>{d.initial}</div>
+                  <div class="flex-1">
+                    <div class="text-[13.5px] font-semibold">{d.name}</div>
+                    <div class="mt-0.5 font-mono text-[10.5px] text-muted">{d.accounts} accounts · {d.format}</div>
+                  </div>
+                  <div
+                    data-check
+                    class="grid h-5 w-5 place-items-center rounded-md border text-xs font-extrabold"
+                    style={d.selected
+                      ? "background:var(--acc);color:var(--acc-ink);border-color:color-mix(in oklch, var(--acc) 55%, var(--line));"
+                      : "background:transparent;color:transparent;border-color:var(--line);"}
+                  >✓</div>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div class="rounded-2xl border border-line bg-card p-5">
+            <div class="mb-3 text-sm font-bold">Timing</div>
+            <div class="flex gap-2">
+              <button type="button" data-timing="now" class="flex-1 cursor-pointer rounded-[10px] border py-[11px] text-[13px] font-bold" style="border-color:var(--line);background:var(--surface);color:var(--muted);">Blast now</button>
+              <button type="button" data-timing="peak" class="flex-1 cursor-pointer rounded-[10px] border py-[11px] text-[13px] font-bold" style="border-color:var(--acc);background:var(--acc);color:var(--acc-ink);">⏰ Peak hours</button>
+            </div>
+            <div data-timing-hint class="mt-2.5 text-xs leading-[1.5] text-muted">Each platform posts at its own peak: YT 5pm, IG 7pm, TikTok 9pm, X 12pm, FB 6pm (your audience timezones).</div>
+          </div>
+          <button type="button" data-blast data-video={targetVideoId} class="btn-acc cursor-pointer rounded-2xl p-[18px] font-display text-[15px]">⏰ Schedule 0 posts</button>
+        </div>
+      </div>
+
+      <!-- ═══ ACCOUNTS ═══ -->
+      <div data-screen="accounts" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
+        <div class="mb-5.5 flex flex-wrap items-center justify-between gap-3" style="margin-bottom:22px;">
+          <div class="flex gap-2">
+            {groups.map((g, i) => (
+              <div class="cursor-pointer rounded-full border px-3.5 py-2 font-mono text-[11.5px]" style={i === 0 ? "border-color:var(--acc);background:var(--acc);color:var(--acc-ink);" : "border-color:var(--line);background:var(--surface);color:var(--muted);"}>{g.label}</div>
+            ))}
+          </div>
+          <button type="button" class="cursor-pointer rounded-[10px] border-none bg-acc px-5 py-[11px] text-[13.5px] font-bold text-acc-ink">+ Connect account</button>
+        </div>
+        <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));">
+          {accounts.map((a) => (
+            <div class="lift rounded-[14px] border border-line bg-card p-[18px]">
+              <div class="flex items-center gap-3">
+                <div class="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-[13px] font-extrabold text-white" style={`background:${a.color};`}>{a.initial}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{a.handle}</div>
+                  <div class="mt-0.5 font-mono text-[10.5px] text-muted">{a.followers} followers</div>
+                </div>
+              </div>
+              <div class="mt-3.5 flex items-center justify-between border-t border-line pt-3">
+                <div class="flex items-center gap-1.5 text-xs font-semibold" style={`color:${a.statusColor};`}><span class="h-1.5 w-1.5 rounded-full" style={`background:${a.statusColor};`}></span>{a.status}</div>
+                <div class="font-mono text-[10.5px] text-muted">{a.group}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <!-- ═══ ANALYTICS ═══ -->
+      <div data-screen="analytics" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
+        <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));">
+          {analytics.stats.map((s) => (
+            <div class="rounded-[14px] border border-line bg-card p-5">
+              <div class="font-mono text-[11px] text-muted">{s.label}</div>
+              <div class="mt-2.5 font-display text-[26px] font-bold tracking-[-0.02em]">{s.value}</div>
+              <div class="mt-1.5 text-[12.5px] font-semibold" style={`color:${s.deltaColor};`}>{s.delta} vs last week</div>
+            </div>
+          ))}
+        </div>
+        <div class="mt-3.5 grid gap-3.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));">
+          <div class="rounded-[14px] border border-line bg-card p-[22px]">
+            <div class="mb-5 flex justify-between">
+              <div class="text-sm font-bold">Views · last 14 days</div>
+              <div class="font-mono text-[11px] text-muted">ALL PLATFORMS</div>
+            </div>
+            <div class="flex h-[160px] items-end gap-1.5">
+              {analytics.chartBars.map((b) => (
+                <div title={b.tip} class="flex-1 origin-bottom animate-bar-grow rounded-t-[5px]" style={`height:${b.h}; background:${b.color}; animation-delay:${b.delay};`}></div>
+              ))}
+            </div>
+            <div class="mt-2.5 flex justify-between font-mono text-[10px] text-muted"><span>2 WKS AGO</span><span>1 WK AGO</span><span>TODAY</span></div>
+          </div>
+          <div class="rounded-[14px] border border-line bg-card p-[22px]">
+            <div class="mb-[18px] text-sm font-bold">By platform</div>
+            <div class="flex flex-col gap-3.5">
+              {analytics.platformStats.map((p) => (
+                <div>
+                  <div class="mb-1.5 flex justify-between text-[13px]">
+                    <span class="font-semibold">{p.name}</span>
+                    <span class="font-mono text-[11.5px] text-muted">{p.views}</span>
+                  </div>
+                  <div class="h-1.5 overflow-hidden rounded-full bg-line">
+                    <div class="h-full rounded-full" style={`width:${p.pct}; background:${p.color};`}></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div class="mt-5 rounded-[11px] p-3.5 text-[12.5px] leading-[1.5] text-muted" style="background:color-mix(in oklch, var(--acc) 8%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 30%, transparent);">
+              <strong class="text-text">🔥 TikTok is popping.</strong> Your last blast did 4.1× better there — consider a TikTok-first remix.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ LIBRARY ═══ -->
+      <div data-screen="library" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
+        <div class="grid gap-4" style="grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));">
+          {videos.map((v) => (
+            <div class="lift overflow-hidden rounded-[14px] border border-line bg-card">
+              <div class="relative grid place-items-center" style={`aspect-ratio:16/9; background:repeating-linear-gradient(-45deg, var(--surface) 0 10px, color-mix(in oklch, ${v.tint} 10%, var(--surface)) 10px 20px);`}>
+                <div class="grid h-10 w-10 place-items-center rounded-full text-sm text-white" style="background:rgba(0,0,0,0.55);">▶</div>
+                <div class="absolute bottom-2 right-2 rounded-[5px] px-[7px] py-[3px] font-mono text-[10px] text-white" style="background:rgba(0,0,0,0.7);">{v.dur}</div>
+              </div>
+              <div class="p-4">
+                <div class="text-sm font-bold leading-[1.35]">{v.title}</div>
+                <div class="mt-3 flex items-center justify-between">
+                  <div class="font-mono text-[11px] text-muted">{v.posted} posts · {v.views} views</div>
+                  <div class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" style={`background:${v.badgeBg}; color:${v.badgeColor};`}>{v.status}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <!-- ═══ CALENDAR ═══ -->
+      <div data-screen="calendar" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
+        <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));">
+          {calendar.map((d) => (
+            <div class="rounded-[14px] border p-3.5" style={`min-height:320px; border-color:${d.isToday ? "color-mix(in oklch, var(--acc) 55%, var(--line))" : "var(--line)"}; background:var(--card);`}>
+              <div class="mb-3 flex items-baseline justify-between">
+                <div class="font-mono text-[11px] text-muted">{d.day}</div>
+                <div class="font-display text-[15px] font-bold" style={`color:${d.isToday ? "var(--acc)" : "var(--text)"};`}>{d.date}</div>
+              </div>
+              <div class="flex flex-col gap-2">
+                {d.posts.map((p) => (
+                  <div class="rounded-lg border border-line bg-surface px-2.5 py-[9px]" style={`border-left:3px solid ${p.color};`}>
+                    <div class="font-mono text-[9.5px] text-muted">{p.time} · {p.count} accts</div>
+                    <div class="mt-1 text-xs font-semibold leading-[1.3]">{p.title}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="application/json" id="dash-config" is:inline set:html={JSON.stringify(clientConfig)}></script>
+  <script src="../scripts/dashboard.ts"></script>
+</BaseLayout>
