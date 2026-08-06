@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 
-// Shared HTML shell: fonts, meta, and the pre-paint theme boot script.
+// Shared HTML shell: fonts, meta/SEO, favicon, and the pre-paint theme boot script.
 interface Props {
   title: string;
   description?: string;
@@ -16,6 +16,14 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0c0c10" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f4ee" media="(prefers-color-scheme: light)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PleaseGodOneHit" />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta name="twitter:card" content="summary" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

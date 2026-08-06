@@ -6,17 +6,30 @@ import { PLATFORMS } from "../lib/platforms";
 // Landing is a static marketing page — content is co-located here. Platform
 // presentation comes from the shared reference so it stays consistent with the app.
 const heroCounts: Record<string, number> = { youtube: 12, instagram: 15, tiktok: 10, x: 8, facebook: 5 };
-const heroPlatforms = PLATFORMS.map((p, i) => ({
-  initial: p.initial,
-  color: p.color,
-  accounts: heroCounts[p.key] ?? 0,
-  delay: `${0.3 + i * 0.1}s`,
-}));
+const heroPlatforms = PLATFORMS.map((p, i) => {
+  const x = 50 + i * 100; // beam landing point in the 500-wide viewBox
+  return {
+    initial: p.initial,
+    color: p.color,
+    // Near-black brand colors (TikTok, X) vanish as beam strokes — fall back to muted.
+    beamColor: p.key === "tiktok" || p.key === "x" ? "var(--muted)" : p.color,
+    accounts: heroCounts[p.key] ?? 0,
+    delay: `${0.3 + i * 0.1}s`,
+    beamDelay: `${(i * 0.35).toFixed(2)}s`,
+    path: `M250,2 C250,36 ${x},20 ${x},54`,
+  };
+});
 
 const steps = [
   { num: "01", title: "Connect your army", body: "Link every account you own — YouTube, Instagram, TikTok, X, Facebook. 3 or 50, they all fight for you now." },
   { num: "02", title: "Upload once", body: "Drop one video. We auto-remix it per platform: Shorts crop, Reels cover, TikTok caption, X thread hook." },
   { num: "03", title: "Flood the feeds", body: "One click posts everywhere — or schedules each post for that platform’s peak hour. Then watch the numbers." },
+];
+
+const proof = [
+  { value: 2_300_000, format: "compact", suffix: "+", label: "views generated", accent: true },
+  { value: 14_208, format: "comma", suffix: "", label: "posts fired", accent: false },
+  { value: 312, format: "comma", suffix: "", label: "creators grinding", accent: false },
 ];
 
 const blastPalette = ["#FF0033", "#C13584", "#6E6E7A", "#55555F", "#1877F2"];
@@ -36,9 +49,32 @@ const proFeatures = [
   "Full analytics + account groups",
 ];
 
+const faqs = [
+  { q: "Wait — is this allowed?", a: "Yes. Every account connects through the platform’s official API and posts under its own auth, paced like a human would post. What you do with 50 accounts is between you and God." },
+  { q: "Do I really need 50 accounts?", a: "No — most creators start with 3–5. But distribution compounds: every extra account is another lottery ticket on the same video. The free plan gives you 3 to prove it works." },
+  { q: "What does AI remix actually do?", a: "Per platform: recrops the video (9:16 / 1:1 / 16:9), rewrites the title and caption in that platform’s native tone, generates hashtags, and picks a thumbnail frame. You approve everything before it ships." },
+  { q: "When do posts actually go out?", a: "Your call. Blast instantly everywhere, or let peak-hour scheduling drop each post when that platform’s audience is most awake — YT 5pm, IG 7pm, TikTok 9pm, X 12pm, FB 6pm." },
+  { q: "What happens when one hits?", a: "The scoreboard lights up, we point at the winning platform so you can double down, and you finally get to say “overnight success.” We accept thank-yous in video credits." },
+];
+
+const ctaFloaters = [
+  { initial: "YT", color: "#FF0033", style: "top:18%; left:6%; animation-delay:0s;" },
+  { initial: "IG", color: "#C13584", style: "bottom:16%; left:13%; animation-delay:0.8s;" },
+  { initial: "TT", color: "#4A4A55", style: "top:12%; right:22%; animation-delay:1.4s;" },
+  { initial: "X", color: "#1D1D24", style: "bottom:22%; right:8%; animation-delay:0.4s;" },
+  { initial: "FB", color: "#1877F2", style: "top:34%; right:5%; animation-delay:1.1s;" },
+];
+
 const marquee = [
   "ONE UPLOAD → 50 POSTS", "YOUTUBE", "INSTAGRAM", "TIKTOK", "X", "FACEBOOK",
   "AUTO-REFORMATTED PER PLATFORM", "SCHEDULED FOR PEAK HOURS",
+];
+
+const navLinks = [
+  { href: "#how", label: "How it works" },
+  { href: "#features", label: "Features" },
+  { href: "#pricing", label: "Pricing" },
+  { href: "#faq", label: "FAQ" },
 ];
 ---
 
@@ -46,41 +82,58 @@ const marquee = [
   title="PleaseGodOneHit — Upload once. Bless every algorithm."
   description="Upload one video, distribute it to 50+ accounts across YouTube, Instagram, TikTok, X and Facebook. Stack the odds. Go viral."
 >
+  <!-- If JS never loads, reveal everything instead of leaving it transparent. -->
+  <noscript><style>.reveal { opacity: 1 !important; transform: none !important; }</style></noscript>
+
   <div class="min-h-screen bg-bg text-text">
     <!-- NAV -->
     <nav
-      class="sticky top-0 z-50 flex items-center justify-between border-b border-line"
+      class="site-nav sticky top-0 z-50 flex items-center justify-between border-b border-line"
       style="padding:14px clamp(18px,4vw,40px); background:var(--nav-bg); backdrop-filter:blur(14px);"
     >
-      <div class="flex items-center gap-2.5">
-        <div class="grid h-[34px] w-[34px] place-items-center rounded-[9px] bg-acc font-display text-[16px] font-black text-acc-ink" style="transform:rotate(-6deg);">🙏</div>
+      <a href="/" class="flex items-center gap-2.5 text-text no-underline">
+        <div class="wiggle-hover grid h-[34px] w-[34px] place-items-center rounded-[9px] bg-acc font-display text-[16px] font-black text-acc-ink" style="transform:rotate(-6deg);">🙏</div>
         <div class="font-display text-[15px] font-bold tracking-[-0.02em]">PleaseGod<span class="text-acc">OneHit</span></div>
-      </div>
+      </a>
       <div class="hidden items-center gap-7 text-sm font-medium md:flex">
-        <a href="#how" class="nav-link">How it works</a>
-        <a href="#features" class="nav-link">Features</a>
-        <a href="#pricing" class="nav-link">Pricing</a>
+        {navLinks.map((l) => (<a href={l.href} class="nav-link" data-spy={l.href.slice(1)}>{l.label}</a>))}
       </div>
       <div class="flex items-center gap-3">
         <ThemeToggle />
-        <a href="/dashboard" class="btn-acc inline-block rounded-[10px] px-5 py-[11px] text-sm no-underline">Open dashboard</a>
+        <a href="/dashboard" class="btn-acc hidden rounded-[10px] px-5 py-[11px] text-sm no-underline sm:inline-block">Open dashboard</a>
+        <button
+          type="button"
+          data-menu-btn
+          class="btn-ghost grid h-[38px] w-[38px] place-items-center rounded-[10px] md:hidden"
+          aria-label="Open menu"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        ><span data-menu-icon>☰</span></button>
+      </div>
+
+      <!-- Mobile menu -->
+      <div id="mobile-menu" data-menu class="mmenu md:hidden">
+        {navLinks.map((l) => (<a href={l.href}>{l.label}</a>))}
+        <a href="/dashboard" class="btn-acc mt-2 rounded-[10px] px-5 py-3 text-center text-sm no-underline" style="display:block;">Open dashboard</a>
       </div>
     </nav>
 
     <!-- HERO -->
     <header class="relative mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px) clamp(48px,7vw,72px);">
+      <div class="hero-grid"></div>
+      <div class="noise"></div>
       <div class="pointer-events-none absolute" style="top:-120px; right:-160px; width:560px; height:560px; border-radius:50%; background:radial-gradient(circle, color-mix(in oklch, var(--vio) 22%, transparent) 0%, transparent 65%);"></div>
       <div class="pointer-events-none absolute" style="bottom:-80px; left:-180px; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, color-mix(in oklch, var(--acc) 14%, transparent) 0%, transparent 65%);"></div>
 
       <div class="relative grid items-center" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:clamp(32px,5vw,56px);">
         <div class="animate-rise">
-          <div class="mb-[26px] inline-flex items-center gap-2 rounded-full font-mono text-xs text-acc" style="border:1px solid color-mix(in oklch, var(--acc) 40%, transparent); padding:6px 14px;">
+          <div class="mb-[26px] inline-flex items-center gap-2 rounded-full font-mono text-xs text-acc" style="border:1px solid color-mix(in oklch, var(--acc) 40%, transparent); padding:6px 14px; background:color-mix(in oklch, var(--acc) 6%, transparent);">
             <span class="pulse-dot h-[7px] w-[7px] rounded-full bg-acc"></span>
             FOR CREATORS WHO REFUSE TO STAY SMALL
           </div>
           <h1 class="font-display font-black tracking-[-0.03em]" style="font-size:clamp(42px,5.2vw,68px); line-height:1.02; text-wrap:balance;">
             Upload once.<br />
-            <span class="text-acc">Bless every</span><br />
+            <span class="grad-text">Bless every</span><br />
             algorithm.
           </h1>
           <p class="mt-6 text-[19px] leading-[1.55] text-muted" style="max-width:480px; text-wrap:pretty;">
@@ -90,14 +143,27 @@ const marquee = [
             <a href="/dashboard" class="btn-acc rounded-xl px-[30px] py-4 text-base no-underline">Start distributing — free</a>
             <a href="#how" class="btn-ghost rounded-xl px-[26px] py-4 text-base font-semibold no-underline">See how it works</a>
           </div>
-          <div class="mt-[22px] font-mono text-xs text-muted">No credit card. 3 accounts free, forever.</div>
+          <div class="mt-[18px] font-mono text-xs text-muted">No credit card. 3 accounts free, forever.</div>
+          <div class="mt-6 flex flex-wrap items-center gap-x-7 gap-y-2 border-t pt-5 font-mono text-xs text-muted" style="border-color:color-mix(in oklch, var(--line) 60%, transparent);">
+            {proof.map((s) => (
+              <div>
+                <span
+                  class:list={["font-semibold", s.accent ? "text-acc" : "text-text"]}
+                  data-count={s.value}
+                  data-count-format={s.format}
+                  data-count-suffix={s.suffix}
+                >{s.format === "compact" ? "2.3M" : s.value.toLocaleString("en-US")}{s.suffix}</span>
+                {" "}{s.label}
+              </div>
+            ))}
+          </div>
         </div>
 
         <!-- Fan-out visual -->
         <div class="relative animate-rise" style="animation-delay:0.15s;">
-          <div class="animate-floaty rounded-[18px] border border-line bg-card p-[18px]" style="box-shadow:0 24px 60px rgba(0,0,0,0.25);">
+          <div class="animate-floaty rounded-[18px] border border-line bg-card p-[18px]" style="box-shadow:var(--shadow-card);">
             <div class="grid place-items-center rounded-xl border border-line" style="aspect-ratio:16/9; background:repeating-linear-gradient(-45deg, var(--surface) 0 12px, color-mix(in oklch, var(--vio) 12%, var(--surface)) 12px 24px);">
-              <div class="grid h-[54px] w-[54px] place-items-center rounded-full bg-acc text-xl text-acc-ink">▶</div>
+              <div class="grid h-[54px] w-[54px] place-items-center rounded-full bg-acc text-xl text-acc-ink" style="box-shadow:0 0 40px color-mix(in oklch, var(--acc) 45%, transparent);">▶</div>
             </div>
             <div class="mt-3.5 flex items-center justify-between">
               <div>
@@ -107,11 +173,24 @@ const marquee = [
               <div class="rounded-lg bg-acc px-3.5 py-2 text-xs font-bold text-acc-ink">Distribute →</div>
             </div>
           </div>
-          <div class="mt-[18px] grid grid-cols-5 gap-2.5">
+
+          <!-- Animated beams: one video card fanning out to every platform -->
+          <svg class="block w-full" height="56" viewBox="0 0 500 56" preserveAspectRatio="none" fill="none" aria-hidden="true">
             {heroPlatforms.map((p) => (
-              <div class="animate-rise rounded-xl border border-line bg-card px-2 py-3 text-center" style={`animation-delay:${p.delay};`}>
+              <>
+                <path class="beam" d={p.path} stroke={p.beamColor} stroke-opacity="0.55" stroke-width="1.5" />
+                <circle class="beam-dot" r="2.6" fill={p.beamColor}>
+                  <animateMotion dur="1.8s" begin={p.beamDelay} repeatCount="indefinite" path={p.path} />
+                </circle>
+              </>
+            ))}
+          </svg>
+
+          <div class="grid grid-cols-5 gap-2.5">
+            {heroPlatforms.map((p) => (
+              <div class="lift animate-rise rounded-xl border border-line bg-card px-2 py-3 text-center" style={`animation-delay:${p.delay};`}>
                 <div class="mx-auto grid h-[30px] w-[30px] place-items-center rounded-lg text-[13px] font-extrabold text-white" style={`background:${p.color};`}>{p.initial}</div>
-                <div class="mt-2 font-mono text-[10px] text-muted">{p.accounts} accts</div>
+                <div class="mt-2 font-mono text-[10px] text-muted"><span data-count={p.accounts}>{p.accounts}</span> accts</div>
                 <div class="mt-0.5 text-[11px] font-semibold text-acc">✓ posted</div>
               </div>
             ))}
@@ -121,11 +200,11 @@ const marquee = [
     </header>
 
     <!-- MARQUEE -->
-    <div class="overflow-hidden border-y border-line bg-surface py-3.5">
+    <div class="marquee-row overflow-hidden border-y border-line bg-surface py-3.5" aria-hidden="true">
       <div class="animate-marquee flex w-max gap-12 whitespace-nowrap font-mono text-[13px] text-muted">
         {Array.from({ length: 2 }).map(() => (
           <div class="flex gap-12">
-            {marquee.map((m) => (<><span>{m}</span><span>◆</span></>))}
+            {marquee.map((m) => (<><span>{m}</span><span class="text-acc" style="opacity:0.6;">◆</span></>))}
           </div>
         ))}
       </div>
@@ -133,14 +212,17 @@ const marquee = [
 
     <!-- HOW IT WORKS -->
     <section id="how" class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
-      <div class="mb-3.5 font-mono text-xs text-vio">HOW IT WORKS</div>
-      <h2 class="font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); max-width:640px; text-wrap:balance;">Virality is a numbers game. Rig the numbers.</h2>
+      <div class="reveal mb-3.5 font-mono text-xs text-vio">HOW IT WORKS</div>
+      <h2 class="reveal font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); max-width:640px; text-wrap:balance; --i:1;">Virality is a numbers game. Rig the numbers.</h2>
       <div class="mt-12 grid gap-5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));">
-        {steps.map((s) => (
-          <div class="lift relative rounded-2xl border border-line bg-card p-[30px]">
+        {steps.map((s, i) => (
+          <div class="lift spot reveal relative rounded-2xl border border-line bg-card p-[30px]" style={`--i:${i + 1};`}>
             <div class="font-display text-[44px] font-black text-acc" style="opacity:0.9;">{s.num}</div>
             <h3 class="mt-4 font-display text-lg font-bold tracking-[-0.01em]">{s.title}</h3>
             <p class="mt-2.5 text-[15px] leading-[1.6] text-muted" style="text-wrap:pretty;">{s.body}</p>
+            {i < steps.length - 1 && (
+              <div class="absolute top-1/2 z-10 hidden -translate-y-1/2 font-mono text-lg text-muted lg:block" style="right:-17px;" aria-hidden="true">→</div>
+            )}
           </div>
         ))}
       </div>
@@ -149,12 +231,12 @@ const marquee = [
     <!-- FEATURES -->
     <section id="features" class="border-y border-line bg-surface">
       <div class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
-        <div class="mb-3.5 font-mono text-xs text-vio">THE ARSENAL</div>
-        <h2 class="font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); max-width:680px; text-wrap:balance;">Everything between you and your first million views.</h2>
+        <div class="reveal mb-3.5 font-mono text-xs text-vio">THE ARSENAL</div>
+        <h2 class="reveal font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); max-width:680px; text-wrap:balance; --i:1;">Everything between you and your first million views.</h2>
         <div class="mt-12 grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));">
 
           <!-- Multi-account blast -->
-          <div class="lift flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
+          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
             <div class="flex h-[170px] flex-col items-center justify-center gap-[11px] overflow-hidden rounded-xl border border-line bg-card">
               <div class="grid h-[44px] w-[72px] place-items-center rounded-[9px] border border-line bg-surface">
                 <div class="grid h-5 w-5 place-items-center rounded-full bg-acc text-[8px] text-acc-ink">▶</div>
@@ -168,7 +250,7 @@ const marquee = [
           </div>
 
           <!-- Auto-remix -->
-          <div class="lift flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
+          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:1;">
             <div class="flex h-[170px] items-center justify-center overflow-hidden rounded-xl border border-line bg-card">
               <div class="flex items-end gap-3">
                 <div class="flex w-[46px] items-end justify-center rounded-[9px] pb-1.5 font-mono text-[8.5px]" style="height:82px; border:1.5px solid var(--vio); background:color-mix(in oklch, var(--vio) 10%, transparent); color:var(--vio);">9:16</div>
@@ -180,7 +262,7 @@ const marquee = [
           </div>
 
           <!-- Peak-hour scheduling -->
-          <div class="lift flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
+          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:2;">
             <div class="flex h-[170px] flex-col justify-center gap-[11px] overflow-hidden rounded-xl border border-line bg-card px-4">
               {[{ i: "YT", c: "#FF0033", l: "52%", t: "5PM" }, { i: "IG", c: "#C13584", l: "64%", t: "7PM" }, { i: "TT", c: "#55555F", l: "76%", t: "9PM" }].map((r) => (
                 <div class="flex w-full items-center gap-2">
@@ -195,7 +277,7 @@ const marquee = [
           </div>
 
           <!-- AI titles -->
-          <div class="lift flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
+          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
             <div class="flex h-[170px] flex-col justify-center gap-[9px] overflow-hidden rounded-xl border border-line bg-card px-4">
               <div class="self-start rounded-[10px_10px_10px_3px] border border-line bg-surface px-[11px] py-[7px] text-[11px] text-muted" style="max-width:85%;">my new video is live!!</div>
               <div class="self-end rounded-[10px_10px_3px_10px] px-[11px] py-[7px] text-[11px] text-text" style="max-width:90%; background:color-mix(in oklch, var(--vio) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--vio) 40%, transparent);">POV: your video is on every feed at once 💀</div>
@@ -207,7 +289,7 @@ const marquee = [
           </div>
 
           <!-- Scoreboard -->
-          <div class="lift flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
+          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:1;">
             <div class="flex h-[170px] items-end justify-center gap-[9px] overflow-hidden rounded-xl border border-line bg-card" style="padding:26px 20px 20px;">
               {scoreBars.map((b) => (<div class="w-[18px] rounded-t-[5px]" style={`height:${b.h}; background:${b.color};`}></div>))}
             </div>
@@ -215,7 +297,7 @@ const marquee = [
           </div>
 
           <!-- Account squads -->
-          <div class="lift flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
+          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:2;">
             <div class="flex h-[170px] flex-col justify-center gap-[9px] overflow-hidden rounded-xl border border-line bg-card px-4">
               {[{ n: "Main", c: "var(--muted)", a: "5 ACCTS", cols: ["#FF0033", "#C13584", "#1877F2"], hl: false }, { n: "Boost network", c: "var(--acc)", a: "38 ACCTS", cols: ["#55555F", "#FF0033", "#C13584"], hl: true }, { n: "Clients", c: "var(--muted)", a: "7 ACCTS", cols: ["#1877F2", "#55555F"], hl: false }].map((g) => (
                 <div class="flex items-center justify-between rounded-[10px] bg-surface px-3 py-[9px]" style={g.hl ? "border:1px solid color-mix(in oklch, var(--acc) 50%, var(--line));" : "border:1px solid var(--line);"}>
@@ -239,11 +321,11 @@ const marquee = [
     <!-- PRICING -->
     <section id="pricing" class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
       <div class="text-center">
-        <div class="mb-3.5 font-mono text-xs text-vio">PRICING</div>
-        <h2 class="font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px);">Cheaper than one sponsored post.</h2>
+        <div class="reveal mb-3.5 font-mono text-xs text-vio">PRICING</div>
+        <h2 class="reveal font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); --i:1;">Cheaper than one sponsored post.</h2>
       </div>
       <div class="mt-[52px] grid justify-center gap-[22px]" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),420px));">
-        <div class="rounded-[20px] border border-line bg-card p-9">
+        <div class="reveal rounded-[20px] border border-line bg-card p-9">
           <div class="font-mono text-xs text-muted">STARTER</div>
           <div class="mt-3.5 flex items-baseline gap-1.5">
             <span class="font-display text-[46px] font-black">$0</span>
@@ -255,8 +337,8 @@ const marquee = [
           </div>
           <a href="/dashboard" class="btn-ghost mt-[30px] block rounded-[11px] py-3.5 text-center font-semibold no-underline">Start free</a>
         </div>
-        <div class="relative rounded-[20px] bg-card p-9" style="border:2px solid var(--acc); box-shadow:0 20px 60px color-mix(in oklch, var(--acc) 14%, transparent);">
-          <div class="absolute rounded-full bg-acc px-3 py-[5px] font-mono text-[11px] font-semibold text-acc-ink" style="top:-13px; left:36px;">MOST BLESSED</div>
+        <div class="pro-card reveal relative p-9" style="--i:1;">
+          <div class="absolute rounded-full bg-acc px-3 py-[5px] font-mono text-[11px] font-semibold text-acc-ink" style="top:-13px; left:36px; box-shadow:0 6px 20px color-mix(in oklch, var(--acc) 40%, transparent);">MOST BLESSED</div>
           <div class="font-mono text-xs text-muted">PRO</div>
           <div class="mt-3.5 flex items-baseline gap-1.5">
             <span class="font-display text-[46px] font-black">$29</span>
@@ -269,15 +351,37 @@ const marquee = [
           <a href="/dashboard" class="btn-acc mt-[30px] block rounded-[11px] py-3.5 text-center no-underline">Go Pro</a>
         </div>
       </div>
+      <div class="reveal mt-7 text-center font-mono text-[11px] text-muted">No contracts. Cancel anytime. Keep the clout.</div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="border-t border-line bg-surface">
+      <div class="mx-auto max-w-[840px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
+        <div class="reveal mb-3.5 text-center font-mono text-xs text-vio">FAQ</div>
+        <h2 class="reveal text-center font-display font-bold tracking-[-0.02em]" style="font-size:clamp(26px,3vw,38px); --i:1;">Asked before every blast.</h2>
+        <div class="mt-10 flex flex-col gap-3">
+          {faqs.map((f, i) => (
+            <details class="faq reveal" style={`--i:${i};`}>
+              <summary>{f.q}</summary>
+              <div class="faq-body">{f.a}</div>
+            </details>
+          ))}
+        </div>
+      </div>
     </section>
 
     <!-- FINAL CTA -->
-    <section class="mx-auto max-w-[1240px]" style="padding:0 clamp(20px,4.5vw,40px) clamp(56px,9vw,96px);">
-      <div class="relative overflow-hidden rounded-3xl border border-line text-center" style="background:linear-gradient(135deg, color-mix(in oklch, var(--vio) 24%, var(--card)), var(--card) 60%); padding:clamp(44px,7vw,72px) clamp(24px,5vw,40px);">
+    <section class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
+      <div class="reveal relative overflow-hidden rounded-3xl border border-line text-center" style="background:linear-gradient(135deg, color-mix(in oklch, var(--vio) 24%, var(--card)), var(--card) 60%); padding:clamp(44px,7vw,72px) clamp(24px,5vw,40px);">
+        <div class="noise"></div>
         <div class="pointer-events-none absolute inset-0" style="background:radial-gradient(circle at 80% 20%, color-mix(in oklch, var(--acc) 10%, transparent), transparent 55%);"></div>
-        <h2 class="font-display font-black tracking-[-0.02em]" style="font-size:clamp(30px,4vw,52px); text-wrap:balance;">Your one hit is out there.</h2>
-        <p class="mt-4 text-lg text-muted">Stop giving it one chance to land. Give it fifty.</p>
-        <a href="/dashboard" class="btn-acc mt-8 inline-block rounded-xl px-9 py-[17px] text-[17px] no-underline">Claim your free account 🙏</a>
+        {ctaFloaters.map((f) => (
+          <div class="animate-floaty pointer-events-none absolute hidden place-items-center rounded-xl text-[11px] font-extrabold text-white sm:grid" style={`width:34px; height:34px; background:${f.color}; opacity:0.55; ${f.style}`} aria-hidden="true">{f.initial}</div>
+        ))}
+        <h2 class="relative font-display font-black tracking-[-0.02em]" style="font-size:clamp(30px,4vw,52px); text-wrap:balance;">Your one hit is out there.</h2>
+        <p class="relative mt-4 text-lg text-muted">Stop giving it one chance to land. Give it fifty.</p>
+        <a href="/dashboard" class="btn-acc relative mt-8 inline-block rounded-xl px-9 py-[17px] text-[17px] no-underline">Claim your free account 🙏</a>
+        <div class="relative mt-4 font-mono text-[11px] text-muted">3 accounts free forever · no credit card</div>
       </div>
     </section>
 
@@ -286,10 +390,13 @@ const marquee = [
       <div class="font-display text-[13px] font-bold text-text">PleaseGod<span class="text-acc">OneHit</span></div>
       <div class="font-mono text-xs">© 2026 · Built for the ones still grinding</div>
       <div class="flex gap-5">
-        <a href="#how" class="text-inherit no-underline">How</a>
-        <a href="#pricing" class="text-inherit no-underline">Pricing</a>
-        <a href="/dashboard" class="text-inherit no-underline">Dashboard</a>
+        <a href="#how" class="nav-link">How</a>
+        <a href="#pricing" class="nav-link">Pricing</a>
+        <a href="#faq" class="nav-link">FAQ</a>
+        <a href="/dashboard" class="nav-link">Dashboard</a>
       </div>
     </footer>
   </div>
+
+  <script src="../scripts/landing.ts"></script>
 </BaseLayout>

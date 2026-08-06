@@ -11,30 +11,44 @@ const { size = 38 } = Astro.props;
 <button
   type="button"
   data-theme-toggle
-  class="grid place-items-center rounded-[10px] border border-line bg-surface text-text cursor-pointer"
+  class="btn-ghost grid place-items-center rounded-[10px]"
   style={`width:${size}px;height:${size}px;`}
   title="Toggle theme"
-  aria-label="Toggle theme"
+  aria-label="Switch to light theme"
 >
-  <span data-theme-icon>☀</span>
+  <span data-theme-icon class="inline-block">☀</span>
 </button>
 
 <script>
-  function paint(theme: string) {
+  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function paint(theme: string, animate: boolean) {
     document.documentElement.dataset.theme = theme;
     document.querySelectorAll<HTMLElement>("[data-theme-icon]").forEach((el) => {
       el.textContent = theme === "dark" ? "☀" : "☾";
+      if (animate && !REDUCED) {
+        el.animate(
+          [
+            { transform: "rotate(-120deg) scale(0.5)", opacity: 0 },
+            { transform: "rotate(0deg) scale(1)", opacity: 1 },
+          ],
+          { duration: 380, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" },
+        );
+      }
+    });
+    document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
+      btn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
     });
   }
 
   // Sync icon with whatever the pre-paint boot script already applied.
-  paint(document.documentElement.dataset.theme || "dark");
+  paint(document.documentElement.dataset.theme || "dark", false);
 
   document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = (document.documentElement.dataset.theme || "dark") === "dark" ? "light" : "dark";
       localStorage.setItem("pgoh-theme", next);
-      paint(next);
+      paint(next, true);
       // Best-effort persistence; UI never blocks on it.
       fetch("/api/theme", {
         method: "POST",

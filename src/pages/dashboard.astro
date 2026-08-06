@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import EmptyState from "../components/EmptyState.astro";
 import { getDb } from "../lib/db";
 import { getSettings } from "../lib/settings";
 import { listAccounts, listAccountGroups } from "../lib/accounts";
@@ -44,6 +45,7 @@ const destinations = PLATFORMS.map((p) => ({
   name: p.label,
   color: p.color,
   format: p.format,
+  peak: p.peakHour,
   accounts: countsByInitial[p.initial] ?? 0,
   selected: defaultSelected.has(p.key),
 }));
@@ -51,6 +53,9 @@ const destinations = PLATFORMS.map((p) => ({
 const blastPct = settings.blastsLimit > 0 ? Math.min(100, Math.round((settings.blastsUsed / settings.blastsLimit) * 100)) : 0;
 const targetVideoId = videos[0]?.id ?? "";
 const masterTitle = videos.find((v) => v.status === "Draft")?.title ?? "I tried posting to 50 accounts at once…";
+const initialSelectedAccounts = destinations.filter((d) => d.selected).reduce((n, d) => n + d.accounts, 0);
+const topPlat = analytics.platformStats[0];
+const hasCalendarPosts = calendar.some((d) => d.posts.length > 0);
 
 const navItems = [
   { key: "upload", icon: "⇪", label: "Upload" },
@@ -67,30 +72,47 @@ const screenTitles: Record<string, string> = {
   calendar: "Content calendar",
 };
 
+const libraryFilters = [
+  { key: "all", label: "ALL" },
+  { key: "distributed", label: "DISTRIBUTED" },
+  { key: "scheduled", label: "SCHEDULED" },
+  { key: "draft", label: "DRAFTS" },
+];
+
 const clientConfig = {
   targetVideoId,
-  destinations: destinations.map((d) => ({ key: d.key, accounts: d.accounts, selected: d.selected })),
+  destinations: destinations.map((d) => ({
+    key: d.key,
+    accounts: d.accounts,
+    selected: d.selected,
+    name: d.name,
+    initial: d.initial,
+    color: d.color,
+    peak: d.peak,
+  })),
   screenTitles,
 };
 ---
 
 <BaseLayout title="PleaseGodOneHit — Dashboard">
   <div class="flex min-h-screen bg-bg text-text">
-    <!-- SIDEBAR -->
-    <aside class="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r border-line bg-surface">
+    <!-- SIDEBAR (desktop) -->
+    <aside class="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line bg-surface md:flex">
       <a href="/" class="flex items-center gap-2.5 border-b border-line px-[18px] py-5 text-text no-underline">
-        <div class="grid h-[30px] w-[30px] place-items-center rounded-lg bg-acc text-sm" style="transform:rotate(-6deg);">🙏</div>
+        <div class="wiggle-hover grid h-[30px] w-[30px] place-items-center rounded-lg bg-acc text-sm" style="transform:rotate(-6deg);">🙏</div>
         <div class="font-display text-[12.5px] font-bold">PleaseGod<span class="text-acc">OneHit</span></div>
       </a>
-      <nav class="flex flex-1 flex-col gap-1 p-3">
-        {navItems.map((n) => (
+      <nav class="flex flex-1 flex-col gap-1 p-3" aria-label="Dashboard sections">
+        {navItems.map((n, i) => (
           <button
             type="button"
             data-nav={n.key}
-            class="flex cursor-pointer items-center gap-3 rounded-[10px] border-none px-3.5 py-[11px] text-left text-sm font-semibold"
-            style={n.key === "upload" ? "background:var(--acc);color:var(--acc-ink);" : "background:transparent;color:var(--muted);"}
+            class:list={["dnav", n.key === "upload" && "active"]}
+            aria-current={n.key === "upload" ? "page" : undefined}
           >
-            <span class="text-base">{n.icon}</span>{n.label}
+            <span class="text-base" aria-hidden="true">{n.icon}</span>
+            <span class="flex-1">{n.label}</span>
+            <span class="kbd" aria-hidden="true">{i + 1}</span>
           </button>
         ))}
       </nav>
@@ -99,23 +121,34 @@ const clientConfig = {
           <div class="font-mono text-[10.5px] text-muted">{settings.plan.toUpperCase()} PLAN</div>
           <div class="mt-1.5 text-[13px] font-semibold">{settings.blastsUsed} / {settings.blastsLimit} blasts used</div>
           <div class="mt-2 h-[5px] overflow-hidden rounded-full bg-line">
-            <div class="h-full rounded-full bg-acc" style={`width:${blastPct}%;`}></div>
+            <div
+              data-plan-bar
+              data-pct={blastPct}
+              class="h-full rounded-full"
+              style="width:0%; background:linear-gradient(90deg, var(--acc), color-mix(in oklch, var(--acc) 55%, var(--vio))); transition:width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);"
+            ></div>
           </div>
-          <button type="button" class="mt-3 w-full cursor-pointer rounded-lg border-none bg-acc py-[9px] text-[12.5px] font-bold text-acc-ink">Upgrade to Pro</button>
+          <button type="button" data-upgrade class="btn-acc mt-3 w-full rounded-lg py-[9px] text-[12.5px]">Upgrade to Pro</button>
         </div>
       </div>
     </aside>
 
     <!-- MAIN -->
-    <main class="min-w-0 flex-1">
+    <main class="min-w-0 flex-1 pb-[96px] md:pb-0">
       <!-- Topbar -->
-      <div class="flex items-center justify-between border-b border-line" style="padding:14px clamp(16px,3.5vw,32px);">
-        <div data-screen-title class="font-display text-[17px] font-bold tracking-[-0.01em]">{screenTitles.upload}</div>
-        <div class="flex items-center gap-3">
+      <div class="flex items-center justify-between gap-3 border-b border-line" style="padding:14px clamp(16px,3.5vw,32px);">
+        <div class="flex min-w-0 items-center gap-3">
+          <a href="/" class="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-acc text-sm no-underline md:hidden" style="transform:rotate(-6deg);" aria-label="Back to landing page">🙏</a>
+          <div data-screen-title class="truncate font-display text-[17px] font-bold tracking-[-0.01em]">{screenTitles.upload}</div>
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          <button type="button" data-palette-btn class="btn-ghost hidden h-9 items-center gap-2 rounded-[10px] px-3 font-mono text-[11px] text-muted md:flex" aria-label="Open command palette">
+            <span>Jump</span><span class="kbd">⌘K</span>
+          </button>
           <ThemeToggle size={36} />
           <div class="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface py-1.5 pl-1.5 pr-3">
             <div class="grid h-[26px] w-[26px] place-items-center rounded-lg text-xs font-bold text-white" style="background:var(--vio);">R</div>
-            <div class="text-[13px] font-semibold">Rahul</div>
+            <div class="hidden text-[13px] font-semibold sm:block">Rahul</div>
           </div>
         </div>
       </div>
@@ -123,20 +156,33 @@ const clientConfig = {
       <!-- ═══ UPLOAD & DISTRIBUTE ═══ -->
       <div data-screen="upload" class="animate-fade-up grid gap-6" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px); grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));">
         <div class="flex flex-col gap-5">
-          <div class="cursor-pointer rounded-2xl bg-surface px-8 py-12 text-center" style="border:2px dashed color-mix(in oklch, var(--acc) 45%, var(--line));">
-            <div class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--acc) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">⇪</div>
-            <div class="mt-[18px] font-display text-base font-bold">Drop your next banger</div>
-            <div class="mt-2 text-[13.5px] text-muted">MP4, MOV up to 4GB · or <span class="font-semibold text-acc">browse files</span></div>
+          <div data-dropzone class="dropzone rounded-2xl bg-surface px-8 py-12 text-center" role="button" tabindex="0" aria-label="Upload a video file">
+            <input data-file-input type="file" accept="video/mp4,video/quicktime,video/*" class="sr-only" tabindex="-1" />
+            <div data-drop-idle>
+              <div class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--acc) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">⇪</div>
+              <div class="mt-[18px] font-display text-base font-bold">Drop your next banger</div>
+              <div class="mt-2 text-[13.5px] text-muted">MP4, MOV up to 4GB · or <span class="font-semibold text-acc">browse files</span></div>
+            </div>
+            <div data-drop-ready hidden>
+              <div class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--ok) 14%, var(--surface)); border:1px solid color-mix(in oklch, var(--ok) 40%, transparent); color:var(--ok);">✓</div>
+              <div data-drop-name class="mt-[18px] break-all font-display text-base font-bold"></div>
+              <div data-drop-meta class="mt-2 font-mono text-xs text-muted"></div>
+              <div class="mt-2.5 text-[12.5px] font-semibold text-acc">Swap file</div>
+            </div>
           </div>
           <div class="rounded-2xl border border-line bg-card p-6">
             <div class="mb-4 text-sm font-bold">Post details</div>
-            <label class="mb-1.5 block font-mono text-[11px] text-muted">MASTER TITLE</label>
-            <input class="field w-full rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text" value={masterTitle} />
-            <label class="mb-1.5 mt-4 block font-mono text-[11px] text-muted">DESCRIPTION</label>
-            <textarea rows="3" class="field w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text">The experiment nobody asked for. Results at the end 👀</textarea>
-            <div class="mt-4 flex items-center gap-2.5 rounded-[10px] px-3.5 py-3" style="background:color-mix(in oklch, var(--vio) 10%, var(--surface)); border:1px solid color-mix(in oklch, var(--vio) 30%, transparent);">
-              <span class="text-base">🧠</span>
-              <div class="text-[13px] text-muted"><strong class="text-text">AI remix is on</strong> — titles, captions &amp; hashtags will be rewritten natively per platform.</div>
+            <div class="mb-1.5 flex items-baseline justify-between">
+              <label for="master-title" class="block font-mono text-[11px] text-muted">MASTER TITLE</label>
+              <span data-title-count class="font-mono text-[10.5px] text-muted">{masterTitle.length}/100</span>
+            </div>
+            <input id="master-title" data-title-input maxlength="100" class="field w-full rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text" value={masterTitle} />
+            <label for="master-desc" class="mb-1.5 mt-4 block font-mono text-[11px] text-muted">DESCRIPTION</label>
+            <textarea id="master-desc" rows="3" class="field w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text">The experiment nobody asked for. Results at the end 👀</textarea>
+            <div class="mt-4 flex items-center gap-3 rounded-[10px] px-3.5 py-3" style="background:color-mix(in oklch, var(--vio) 10%, var(--surface)); border:1px solid color-mix(in oklch, var(--vio) 30%, transparent);">
+              <span class="text-base" aria-hidden="true">🧠</span>
+              <div class="flex-1 text-[13px] text-muted"><strong class="text-text">AI remix</strong> — titles, captions &amp; hashtags rewritten natively per platform.</div>
+              <button type="button" data-ai-toggle class="switch" role="switch" aria-checked="true" aria-label="Toggle AI remix"></button>
             </div>
           </div>
         </div>
@@ -144,7 +190,7 @@ const clientConfig = {
           <div class="rounded-2xl border border-line bg-card p-5">
             <div class="mb-3.5 flex items-center justify-between">
               <div class="text-sm font-bold">Destinations</div>
-              <div data-selected-count class="font-mono text-[11px] text-acc">0 ACCOUNTS</div>
+              <div data-selected-count class="font-mono text-[11px] text-acc" aria-live="polite">{initialSelectedAccounts} ACCOUNTS</div>
             </div>
             <div class="flex flex-col gap-2.5">
               {destinations.map((d) => (
@@ -152,74 +198,80 @@ const clientConfig = {
                   type="button"
                   data-dest={d.key}
                   data-count={d.accounts}
-                  data-on={d.selected ? "1" : "0"}
-                  class="flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-surface px-3.5 py-3 text-left text-text"
-                  style={`border-color:${d.selected ? "color-mix(in oklch, var(--acc) 55%, var(--line))" : "var(--line)"};`}
+                  class:list={["dest", d.selected && "on"]}
+                  aria-pressed={d.selected ? "true" : "false"}
                 >
-                  <div class="grid h-8 w-8 place-items-center rounded-[9px] text-xs font-extrabold text-white" style={`background:${d.color};`}>{d.initial}</div>
-                  <div class="flex-1">
+                  <div class="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-xs font-extrabold text-white" style={`background:${d.color};`}>{d.initial}</div>
+                  <div class="min-w-0 flex-1">
                     <div class="text-[13.5px] font-semibold">{d.name}</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-muted">{d.accounts} accounts · {d.format}</div>
+                    <div class="mt-0.5 font-mono text-[10.5px] text-muted">
+                      {d.accounts > 0 ? `${d.accounts} accounts · ${d.format}` : `no accounts yet · ${d.format}`}
+                    </div>
                   </div>
-                  <div
-                    data-check
-                    class="grid h-5 w-5 place-items-center rounded-md border text-xs font-extrabold"
-                    style={d.selected
-                      ? "background:var(--acc);color:var(--acc-ink);border-color:color-mix(in oklch, var(--acc) 55%, var(--line));"
-                      : "background:transparent;color:transparent;border-color:var(--line);"}
-                  >✓</div>
+                  <div class="check" aria-hidden="true">✓</div>
                 </button>
               ))}
             </div>
           </div>
           <div class="rounded-2xl border border-line bg-card p-5">
             <div class="mb-3 text-sm font-bold">Timing</div>
-            <div class="flex gap-2">
-              <button type="button" data-timing="now" class="flex-1 cursor-pointer rounded-[10px] border py-[11px] text-[13px] font-bold" style="border-color:var(--line);background:var(--surface);color:var(--muted);">Blast now</button>
-              <button type="button" data-timing="peak" class="flex-1 cursor-pointer rounded-[10px] border py-[11px] text-[13px] font-bold" style="border-color:var(--acc);background:var(--acc);color:var(--acc-ink);">⏰ Peak hours</button>
+            <div class="flex gap-2" role="group" aria-label="Post timing">
+              <button type="button" data-timing="now" class="seg" aria-pressed="false">🚀 Blast now</button>
+              <button type="button" data-timing="peak" class="seg active" aria-pressed="true">⏰ Peak hours</button>
             </div>
             <div data-timing-hint class="mt-2.5 text-xs leading-[1.5] text-muted">Each platform posts at its own peak: YT 5pm, IG 7pm, TikTok 9pm, X 12pm, FB 6pm (your audience timezones).</div>
           </div>
-          <button type="button" data-blast data-video={targetVideoId} class="btn-acc cursor-pointer rounded-2xl p-[18px] font-display text-[15px]">⏰ Schedule 0 posts</button>
+          <button type="button" data-blast data-video={targetVideoId} class="btn-acc rounded-2xl p-[18px] font-display text-[15px]">
+            <span data-blast-label>⏰ Schedule {initialSelectedAccounts} posts</span>
+          </button>
+          <div class="text-center font-mono text-[10.5px] text-muted">One click. Every feed. No take-backs.</div>
         </div>
       </div>
 
       <!-- ═══ ACCOUNTS ═══ -->
       <div data-screen="accounts" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
-        <div class="mb-5.5 flex flex-wrap items-center justify-between gap-3" style="margin-bottom:22px;">
-          <div class="flex gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-3" style="margin-bottom:22px;">
+          <div class="flex flex-wrap items-center gap-2">
             {groups.map((g, i) => (
-              <div class="cursor-pointer rounded-full border px-3.5 py-2 font-mono text-[11.5px]" style={i === 0 ? "border-color:var(--acc);background:var(--acc);color:var(--acc-ink);" : "border-color:var(--line);background:var(--surface);color:var(--muted);"}>{g.label}</div>
+              <button type="button" data-acc-filter={g.key.toLowerCase()} class:list={["chip", i === 0 && "active"]} aria-pressed={i === 0 ? "true" : "false"}>{g.label}</button>
             ))}
+            <input data-acc-search type="search" placeholder="Search handles…" class="field w-[170px] rounded-full border border-line bg-surface px-4 py-2 font-mono text-[11.5px] text-text" aria-label="Search accounts" />
           </div>
-          <button type="button" class="cursor-pointer rounded-[10px] border-none bg-acc px-5 py-[11px] text-[13.5px] font-bold text-acc-ink">+ Connect account</button>
+          <button type="button" data-connect class="btn-acc rounded-[10px] px-5 py-[11px] text-[13.5px]">+ Connect account</button>
         </div>
-        <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));">
-          {accounts.map((a) => (
-            <div class="lift rounded-[14px] border border-line bg-card p-[18px]">
-              <div class="flex items-center gap-3">
-                <div class="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-[13px] font-extrabold text-white" style={`background:${a.color};`}>{a.initial}</div>
-                <div class="min-w-0 flex-1">
-                  <div class="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{a.handle}</div>
-                  <div class="mt-0.5 font-mono text-[10.5px] text-muted">{a.followers} followers</div>
+        {accounts.length === 0 ? (
+          <EmptyState icon="👥" title="No accounts connected yet" body="Every account you link is another shot at the algorithm. Connect your first — or load the demo data to see 50 of them in formation.">
+            <button type="button" data-connect class="btn-acc mt-3 rounded-[10px] px-5 py-[11px] text-[13px]">+ Connect account</button>
+          </EmptyState>
+        ) : (
+          <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));">
+            {accounts.map((a) => (
+              <div class="lift spot rounded-[14px] border border-line bg-card p-[18px]" data-acc data-group={a.group.toLowerCase()} data-handle={a.handle.toLowerCase()}>
+                <div class="flex items-center gap-3">
+                  <div class="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-[13px] font-extrabold text-white" style={`background:${a.color};`}>{a.initial}</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{a.handle}</div>
+                    <div class="mt-0.5 font-mono text-[10.5px] text-muted">{a.followers} followers</div>
+                  </div>
+                </div>
+                <div class="mt-3.5 flex items-center justify-between border-t border-line pt-3">
+                  <div class="flex items-center gap-1.5 text-xs font-semibold" style={`color:${a.statusColor};`}><span class="h-1.5 w-1.5 rounded-full" style={`background:${a.statusColor};`}></span>{a.status}</div>
+                  <div class="font-mono text-[10.5px] text-muted">{a.group}</div>
                 </div>
               </div>
-              <div class="mt-3.5 flex items-center justify-between border-t border-line pt-3">
-                <div class="flex items-center gap-1.5 text-xs font-semibold" style={`color:${a.statusColor};`}><span class="h-1.5 w-1.5 rounded-full" style={`background:${a.statusColor};`}></span>{a.status}</div>
-                <div class="font-mono text-[10.5px] text-muted">{a.group}</div>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
+        <div data-acc-none hidden class="mt-4 rounded-xl border border-dashed border-line px-5 py-8 text-center text-[13px] text-muted">No accounts match that filter.</div>
       </div>
 
       <!-- ═══ ANALYTICS ═══ -->
       <div data-screen="analytics" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
         <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));">
           {analytics.stats.map((s) => (
-            <div class="rounded-[14px] border border-line bg-card p-5">
+            <div class="lift rounded-[14px] border border-line bg-card p-5">
               <div class="font-mono text-[11px] text-muted">{s.label}</div>
-              <div class="mt-2.5 font-display text-[26px] font-bold tracking-[-0.02em]">{s.value}</div>
+              <div data-stat class="mt-2.5 font-display text-[26px] font-bold tracking-[-0.02em]">{s.value}</div>
               <div class="mt-1.5 text-[12.5px] font-semibold" style={`color:${s.deltaColor};`}>{s.delta} vs last week</div>
             </div>
           ))}
@@ -230,79 +282,178 @@ const clientConfig = {
               <div class="text-sm font-bold">Views · last 14 days</div>
               <div class="font-mono text-[11px] text-muted">ALL PLATFORMS</div>
             </div>
-            <div class="flex h-[160px] items-end gap-1.5">
+            <div class="chart-grid flex h-[160px] items-end gap-1.5">
               {analytics.chartBars.map((b) => (
-                <div title={b.tip} class="flex-1 origin-bottom animate-bar-grow rounded-t-[5px]" style={`height:${b.h}; background:${b.color}; animation-delay:${b.delay};`}></div>
+                <div class="bar-wrap">
+                  <div class="bar animate-bar-grow" style={`height:${b.h}; background:${b.color}; animation-delay:${b.delay};`}></div>
+                  <div class="bar-tip" role="tooltip">{b.tip}</div>
+                </div>
               ))}
             </div>
             <div class="mt-2.5 flex justify-between font-mono text-[10px] text-muted"><span>2 WKS AGO</span><span>1 WK AGO</span><span>TODAY</span></div>
           </div>
           <div class="rounded-[14px] border border-line bg-card p-[22px]">
             <div class="mb-[18px] text-sm font-bold">By platform</div>
-            <div class="flex flex-col gap-3.5">
-              {analytics.platformStats.map((p) => (
-                <div>
-                  <div class="mb-1.5 flex justify-between text-[13px]">
-                    <span class="font-semibold">{p.name}</span>
-                    <span class="font-mono text-[11.5px] text-muted">{p.views}</span>
+            {analytics.platformStats.length === 0 ? (
+              <div class="rounded-xl border border-dashed border-line px-5 py-10 text-center text-[13px] text-muted">No views yet — blast something first. 🙏</div>
+            ) : (
+              <div class="flex flex-col gap-3.5">
+                {analytics.platformStats.map((p) => (
+                  <div>
+                    <div class="mb-1.5 flex justify-between text-[13px]">
+                      <span class="font-semibold">{p.name}</span>
+                      <span class="font-mono text-[11.5px] text-muted">{p.views}</span>
+                    </div>
+                    <div class="h-1.5 overflow-hidden rounded-full bg-line">
+                      <div class="pbar h-full rounded-full" style={`width:${p.pct}; background:${p.color};`}></div>
+                    </div>
                   </div>
-                  <div class="h-1.5 overflow-hidden rounded-full bg-line">
-                    <div class="h-full rounded-full" style={`width:${p.pct}; background:${p.color};`}></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div class="mt-5 rounded-[11px] p-3.5 text-[12.5px] leading-[1.5] text-muted" style="background:color-mix(in oklch, var(--acc) 8%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 30%, transparent);">
-              <strong class="text-text">🔥 TikTok is popping.</strong> Your last blast did 4.1× better there — consider a TikTok-first remix.
-            </div>
+                ))}
+              </div>
+            )}
+            {topPlat && (
+              <div class="mt-5 rounded-[11px] p-3.5 text-[12.5px] leading-[1.5] text-muted" style="background:color-mix(in oklch, var(--acc) 8%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 30%, transparent);">
+                <strong class="text-text">🔥 {topPlat.name} is popping.</strong> It's your top source of views — consider a {topPlat.name}-first remix next blast.
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       <!-- ═══ LIBRARY ═══ -->
       <div data-screen="library" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
-        <div class="grid gap-4" style="grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));">
-          {videos.map((v) => (
-            <div class="lift overflow-hidden rounded-[14px] border border-line bg-card">
-              <div class="relative grid place-items-center" style={`aspect-ratio:16/9; background:repeating-linear-gradient(-45deg, var(--surface) 0 10px, color-mix(in oklch, ${v.tint} 10%, var(--surface)) 10px 20px);`}>
-                <div class="grid h-10 w-10 place-items-center rounded-full text-sm text-white" style="background:rgba(0,0,0,0.55);">▶</div>
-                <div class="absolute bottom-2 right-2 rounded-[5px] px-[7px] py-[3px] font-mono text-[10px] text-white" style="background:rgba(0,0,0,0.7);">{v.dur}</div>
-              </div>
-              <div class="p-4">
-                <div class="text-sm font-bold leading-[1.35]">{v.title}</div>
-                <div class="mt-3 flex items-center justify-between">
-                  <div class="font-mono text-[11px] text-muted">{v.posted} posts · {v.views} views</div>
-                  <div class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" style={`background:${v.badgeBg}; color:${v.badgeColor};`}>{v.status}</div>
+        <div class="flex flex-wrap items-center justify-between gap-3" style="margin-bottom:22px;">
+          <div class="flex flex-wrap items-center gap-2">
+            {libraryFilters.map((f, i) => (
+              <button type="button" data-lib-filter={f.key} class:list={["chip", i === 0 && "active"]} aria-pressed={i === 0 ? "true" : "false"}>{f.label}</button>
+            ))}
+          </div>
+          <input data-lib-search type="search" placeholder="Search videos…" class="field w-[190px] rounded-full border border-line bg-surface px-4 py-2 font-mono text-[11.5px] text-text" aria-label="Search videos" />
+        </div>
+        {videos.length === 0 ? (
+          <EmptyState icon="🎬" title="Your library is empty" body="Upload your next banger on the Upload screen — every video you distribute lands here with its full scoreboard." />
+        ) : (
+          <div class="grid gap-4" style="grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));">
+            {videos.map((v) => (
+              <div class="lift spot group overflow-hidden rounded-[14px] border border-line bg-card" data-video data-status={v.status.toLowerCase()} data-title={v.title.toLowerCase()}>
+                <div class="relative grid place-items-center" style={`aspect-ratio:16/9; background:repeating-linear-gradient(-45deg, var(--surface) 0 10px, color-mix(in oklch, ${v.tint} 10%, var(--surface)) 10px 20px);`}>
+                  <div class="grid h-10 w-10 place-items-center rounded-full text-sm text-white transition-transform duration-200 group-hover:scale-115" style="background:rgba(0,0,0,0.55);">▶</div>
+                  <div class="absolute bottom-2 right-2 rounded-[5px] px-[7px] py-[3px] font-mono text-[10px] text-white" style="background:rgba(0,0,0,0.7);">{v.dur}</div>
+                </div>
+                <div class="p-4">
+                  <div class="text-sm font-bold leading-[1.35]">{v.title}</div>
+                  <div class="mt-3 flex items-center justify-between">
+                    <div class="font-mono text-[11px] text-muted">{v.posted} posts · {v.views} views</div>
+                    <div class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" style={`background:${v.badgeBg}; color:${v.badgeColor};`}>{v.status}</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
+        <div data-lib-none hidden class="mt-4 rounded-xl border border-dashed border-line px-5 py-8 text-center text-[13px] text-muted">No videos match that filter.</div>
       </div>
 
       <!-- ═══ CALENDAR ═══ -->
       <div data-screen="calendar" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="font-mono text-[11px] text-muted">THIS WEEK</div>
+          <div class="flex flex-wrap items-center gap-3.5">
+            {PLATFORMS.map((p) => (
+              <div class="flex items-center gap-1.5 font-mono text-[10px] text-muted">
+                <span class="h-2 w-2 rounded-full" style={`background:${p.color};`}></span>{p.initial}
+              </div>
+            ))}
+          </div>
+        </div>
+        {!hasCalendarPosts && (
+          <div class="mb-4">
+            <EmptyState icon="📅" title="Nothing scheduled this week" body="Run a blast with “Peak hours” timing and this calendar fills itself — every post at its platform's golden hour." />
+          </div>
+        )}
         <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));">
           {calendar.map((d) => (
-            <div class="rounded-[14px] border p-3.5" style={`min-height:320px; border-color:${d.isToday ? "color-mix(in oklch, var(--acc) 55%, var(--line))" : "var(--line)"}; background:var(--card);`}>
+            <div
+              class="rounded-[14px] border p-3.5"
+              style={`min-height:300px; background:var(--card); ${d.isToday
+                ? "border-color:color-mix(in oklch, var(--acc) 55%, var(--line)); box-shadow:0 0 0 1px color-mix(in oklch, var(--acc) 30%, transparent), 0 12px 32px color-mix(in oklch, var(--acc) 8%, transparent);"
+                : "border-color:var(--line);"}`}
+            >
               <div class="mb-3 flex items-baseline justify-between">
-                <div class="font-mono text-[11px] text-muted">{d.day}</div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono text-[11px] text-muted">{d.day}</span>
+                  {d.isToday && <span class="rounded-full bg-acc px-1.5 py-px font-mono text-[8.5px] font-semibold text-acc-ink">TODAY</span>}
+                </div>
                 <div class="font-display text-[15px] font-bold" style={`color:${d.isToday ? "var(--acc)" : "var(--text)"};`}>{d.date}</div>
               </div>
               <div class="flex flex-col gap-2">
-                {d.posts.map((p) => (
-                  <div class="rounded-lg border border-line bg-surface px-2.5 py-[9px]" style={`border-left:3px solid ${p.color};`}>
-                    <div class="font-mono text-[9.5px] text-muted">{p.time} · {p.count} accts</div>
-                    <div class="mt-1 text-xs font-semibold leading-[1.3]">{p.title}</div>
-                  </div>
-                ))}
+                {d.posts.length === 0 ? (
+                  <div class="rounded-lg border border-dashed border-line px-2.5 py-3 text-center font-mono text-[9.5px] text-muted" style="opacity:0.55;">open slot</div>
+                ) : (
+                  d.posts.map((p) => (
+                    <div class="rounded-lg border border-line bg-surface px-2.5 py-[9px] transition-colors duration-150 hover:border-muted" style={`border-left:3px solid ${p.color};`}>
+                      <div class="font-mono text-[9.5px] text-muted">{p.time} · {p.count} accts</div>
+                      <div class="mt-1 text-xs font-semibold leading-[1.3]">{p.title}</div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           ))}
         </div>
       </div>
     </main>
+
+    <!-- MOBILE TAB BAR -->
+    <nav class="tabbar md:hidden" aria-label="Dashboard sections">
+      {navItems.map((n) => (
+        <button type="button" data-nav={n.key} class:list={["tab-btn", n.key === "upload" && "active"]}>
+          <span class="ic" aria-hidden="true">{n.icon}</span>{n.label}
+        </button>
+      ))}
+    </nav>
   </div>
+
+  <!-- BLAST OVERLAY -->
+  <div data-blast-overlay class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="blast-title">
+    <div class="overlay-panel">
+      <div data-blast-stage="progress" class="relative p-7 text-center sm:p-9">
+        <div class="animate-breathe mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-acc text-3xl" style="transform:rotate(-6deg); box-shadow:0 0 60px color-mix(in oklch, var(--acc) 50%, transparent);">🙏</div>
+        <div id="blast-title" class="mt-5 font-display text-lg font-bold tracking-[-0.01em]">Blessing the algorithms…</div>
+        <div data-blast-sub class="mt-1.5 font-mono text-[11px] text-muted">warming up</div>
+        <div data-blast-rows class="mt-6 flex flex-col gap-2.5 text-left"></div>
+        <div class="mt-6 h-1.5 overflow-hidden rounded-full bg-line">
+          <div data-blast-bar class="h-full rounded-full" style="width:0%; background:linear-gradient(90deg, var(--acc), color-mix(in oklch, var(--acc) 55%, var(--vio))); transition:width 0.35s ease;"></div>
+        </div>
+      </div>
+      <div data-blast-stage="report" hidden class="relative p-7 text-center sm:p-9">
+        <div class="text-[42px]" aria-hidden="true">🙌</div>
+        <div data-report-headline class="mt-2 font-display text-[22px] font-black tracking-[-0.02em]">Gone. Godspeed.</div>
+        <p data-report-sub class="mt-2 text-sm leading-relaxed text-muted"></p>
+        <div data-report-rows class="mt-6 flex flex-col gap-2.5 text-left"></div>
+        <div data-report-errors hidden class="mt-4 rounded-xl border p-3.5 text-left font-mono text-[11.5px] leading-relaxed" style="border-color:color-mix(in oklch, var(--warn) 40%, var(--line)); background:color-mix(in oklch, var(--warn) 8%, var(--card)); color:var(--warn);"></div>
+        <div class="mt-7 flex flex-wrap justify-center gap-3">
+          <button type="button" data-blast-close class="btn-ghost rounded-[11px] px-6 py-3 text-sm font-semibold">Back to the grind</button>
+          <button type="button" data-blast-calendar class="btn-acc rounded-[11px] px-6 py-3 text-sm">See the schedule →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE -->
+  <div data-palette class="overlay palette" hidden role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="overlay-panel" style="width:min(520px,100%); border-radius:16px;">
+      <div class="flex items-center gap-3 border-b border-line px-4 py-3">
+        <span class="text-muted" aria-hidden="true">⌕</span>
+        <input data-palette-input class="w-full border-none bg-transparent text-[15px] text-text outline-none placeholder:text-muted" placeholder="Jump to…" autocomplete="off" spellcheck="false" />
+        <span class="kbd">esc</span>
+      </div>
+      <div data-palette-list class="flex flex-col gap-0.5 p-2" role="listbox"></div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div data-toasts class="toast-wrap" role="status" aria-live="polite"></div>
 
   <script type="application/json" id="dash-config" is:inline set:html={JSON.stringify(clientConfig)}></script>
   <script src="../scripts/dashboard.ts"></script>
