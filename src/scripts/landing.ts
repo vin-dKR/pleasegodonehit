@@ -1,4 +1,4 @@
-import { bringToLife, isNapping, onArrival } from "./brand/motion";
+import { canMove, bringToLife, isNapping, onArrival } from "./brand/motion";
 import { iconMarkup, type IconName } from "./icons";
 import "./playpen";
 
@@ -196,20 +196,21 @@ if (demo) {
 }
 
 // ── Plan finder ────────────────────────────────────────────────────────────
-// Slide to your numbers and the first plan with room for both is marked.
+// Set your numbers and the first plan with room for both is marked. Phones tap
+// a plan limit instead of dragging. The sliders hold the numbers either way.
 const fit = document.querySelector<HTMLFormElement>("[data-fit]");
 if (fit) {
   const cards = many("[data-plan]");
   const verdict = one("[data-verdict]", fit);
-  const sliders = many<HTMLInputElement>("input", fit);
+  const sliders = many<HTMLInputElement>('[type="range"]', fit);
+  const taps = many<HTMLInputElement>("[data-tap]", fit);
   // Lucky sits on the match and leaps to the next one.
   let last: HTMLElement | undefined;
   const seat = one(".plans .crew"), lucky = bringToLife(seat);
-  const move = async (to: HTMLElement) => {
-    const from = seat.getBoundingClientRect();
+  const move = async (to: HTMLElement, from: DOMRect, slid: number) => {
     to.insertBefore(seat, to.firstChild);
     if (!lucky) return;
-    const home = seat.getBoundingClientRect(), x = lucky.at.x + from.left - home.left, y = lucky.at.y + from.top - home.top;
+    const home = seat.getBoundingClientRect(), x = lucky.at.x + from.left - home.left, y = lucky.at.y + from.top - home.top - slid;
     lucky.put(x, y);
     lucky.faceTo(x > 0 ? 1 : -1);
     await lucky.leap({ x: 0, y: 0 }, { windup: 0.07 });
@@ -222,10 +223,14 @@ if (fit) {
       want[s.name] = s.valueAsNumber;
       s.parentElement!.style.setProperty("--at", String((s.valueAsNumber - Number(s.min)) / (Number(s.max) - Number(s.min))));
       one(`[data-out="${s.name}"]`, fit).textContent = s.value;
+      const tap = taps.find(t => t.dataset.tap === s.name && Number(t.value) >= s.valueAsNumber);
+      if (tap) tap.checked = true;
     }
     const { accounts = 0, clips = 0 } = want;
     const spare = (card: HTMLElement) => [Number(card.dataset.accounts) - accounts, Number(card.dataset.clips) - clips] as const;
     const match = cards.find(card => spare(card).every(n => n >= 0));
+    // Where everything stands before the match moves.
+    const from = seat.getBoundingClientRect(), tops = cards.map(card => card.getBoundingClientRect().top);
     for (const card of cards) {
       const [a, c] = spare(card);
       const short = [a < 0 && plural(-a, "account"), c < 0 && plural(-c, "clip")].filter(Boolean).join(" and ");
@@ -234,14 +239,28 @@ if (fit) {
       card.querySelectorAll(".flock i").forEach((slot, i) => slot.classList.toggle("lit", i < accounts));
       one("[data-room]", card).textContent = short ? `${short} short` : a || c ? `Room for ${plural(a, "more account")} and ${plural(c, "more clip")}` : "An exact fit";
     }
-    if (last && match && match !== last) void move(match);
+    if (match) {
+      const [a, c] = [0, 1].map(i => cards.find(card => spare(card)[i]! >= 0) === match);
+      one("[data-why]", match).textContent = a && c ? "Fits your accounts and clips."
+        : a ? "Your accounts need this size." : "Your clips need this size.";
+    }
+    if (last && match && match !== last) {
+      // On phones the list closes one plan and opens another, so rows slide.
+      const slid = cards.map((card, i) => canMove() ? tops[i]! - card.getBoundingClientRect().top : 0);
+      void move(match, from, slid[cards.indexOf(match)]!);
+      cards.forEach((card, i) => { if (slid[i]) card.animate([{ transform: `translateY(${slid[i]}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+    }
     last = match;
     const name = one("b", verdict);
     // Only touch the live region when the answer changes.
     if (match && name.textContent !== match.dataset.plan) name.textContent = match.dataset.plan!;
   };
   fit.hidden = one("[data-key]").hidden = false;
-  fit.addEventListener("input", update);
+  fit.addEventListener("input", (e) => {
+    const { tap } = (e.target as HTMLElement).dataset;
+    if (tap) one<HTMLInputElement>(`[name="${tap}"]`, fit).value = (e.target as HTMLInputElement).value;
+    update();
+  });
   fit.addEventListener("submit", (e) => e.preventDefault());
   update();
   if (lucky) onArrival(seat, () => void lucky.play("trick"), 0.9);

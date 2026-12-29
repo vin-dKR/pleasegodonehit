@@ -669,11 +669,32 @@ for (const width of [1366, 390]) {
         [2,5,"Free"], [3,5,"Creator"], [5,60,"Creator"], [5,65,"Clipper Pro"], [15,200,"Clipper Pro"],
         [16,200,"Agency"], [1,205,"Agency"], [40,600,"Agency"],
       ] as const) {
-        await page.getByRole("slider",{name:/Accounts you run/}).fill(String(accounts));
-        await page.getByRole("slider",{name:/Original clips a month/}).fill(String(clips));
+        if (width < 640) {
+          // Phones tap the smallest limit that covers the number.
+          for (const [label, limits, need] of [[/Accounts you run/, [2,5,15,40], accounts], [/Original clips a month/, [5,60,200,600], clips]] as const) {
+            await page.getByRole("group",{name:label}).getByText(String(limits.find(n => n >= need)),{exact:true}).click();
+          }
+        } else {
+          await page.getByRole("slider",{name:/Accounts you run/}).fill(String(accounts));
+          await page.getByRole("slider",{name:/Original clips a month/}).fill(String(clips));
+        }
         await expect(verdict).toHaveText(name + " has room for that.");
         await expect(page.locator("[data-plan].fits")).toHaveCount(1);
         await expect(page.locator("[data-plan].fits")).toHaveAttribute("data-plan",name);
+      }
+      if (width < 640) {
+        // The numbers, all four prices and the answer share one phone screen.
+        await expect(page.getByRole("slider")).toHaveCount(0);
+        await expect(page.locator(".plan-price:visible")).toHaveCount(4);
+        const height = await page.locator("#pricing").evaluate(s => s.querySelector(".plans")!.getBoundingClientRect().bottom - s.querySelector(".finder")!.getBoundingClientRect().top);
+        expect(height).toBeLessThan(580);
+        await expect(page.locator("#pricing").getByRole("link",{name:"Create free account"})).toHaveAttribute("href","/auth/signup");
+        // Why this plan, when only one of the two numbers asks for it.
+        await page.getByRole("group",{name:/Accounts you run/}).getByText("2",{exact:true}).click();
+        await expect(page.locator(".fits [data-why]")).toHaveText("Your clips need this size.");
+      } else {
+        await expect(page.getByRole("slider")).toHaveCount(2);
+        await expect(page.locator("#pricing").getByRole("radio")).toHaveCount(0);
       }
       expect(errors).toEqual([]);
     });
@@ -779,7 +800,8 @@ for (const width of [1366, 390]) {
       await page.getByRole("button",{name:"Play with Snip"}).click();
       expect(await face.innerHTML()).not.toBe(before);
       // Lucky moves to the plan that fits.
-      await page.locator("[name=accounts]").fill("30");
+      if (width < 640) await page.getByRole("group",{name:/Accounts you run/}).getByText("40",{exact:true}).click();
+      else await page.locator("[name=accounts]").fill("30");
       await expect(page.locator('[data-plan="Agency"] > .crew')).toHaveCount(1);
       await expect(page.locator(".plans .crew")).toHaveCount(1);
       await page.goto(origin+"/dashboard");

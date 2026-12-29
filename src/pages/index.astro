@@ -273,6 +273,11 @@ const faqs = [
               <output for={"fit-" + name} data-out={name}>{start[name]}</output>
               <input type="range" id={"fit-" + name} name={name} min={min} max={max} step={step} value={start[name]} aria-describedby={"caps-" + name} />
               <span class="stops" id={"caps-" + name}><span class="sr-only">Plan limits: </span>{plans.map((p) => (<i style={`--p:${at(p[name], min, max)}`}>{p[name]}</i>))}</span>
+              {/* Phones get this instead of the slider: one tap per plan limit. */}
+              <fieldset class="taps">
+                <legend>{label} <span>up to</span></legend>
+                {plans.map((p) => (<label><input type="radio" name={"up-to-" + name} value={p[name]} data-tap={name} /><b>{p[name]}</b></label>))}
+              </fieldset>
             </div>
           ))}
           <p data-verdict aria-live="polite"><b>{fitting.name}</b> has room for that.</p>
@@ -287,17 +292,19 @@ const faqs = [
             <p class="plan-price"><b>${p.price}</b> a month</p>
             <p class="plan-line">{p.line}</p>
             <dl>
-              <div><dt>connected accounts</dt><dd>{p.accounts}</dd></div>
-              <div><dt>original clips a month</dt><dd>{p.clips}</dd></div>
+              <div><dt><span class="roomy">connected </span>accounts</dt><dd>{p.accounts}</dd></div>
+              <div><dt><span class="roomy">original </span>clips<span class="roomy"> a month</span></dt><dd>{p.clips}</dd></div>
             </dl>
             <span class="flock" aria-hidden="true">{Array.from({ length: p.accounts }, (_, i) => (<i class:list={[i < start.accounts && "lit"]}></i>))}</span>
             <p class="plan-room" data-room></p>
+            <p class="plan-why" data-why></p>
             {p.price === 0
               ? <a href="/auth/signup" class="btn btn-ink">Create account</a>
               : <p class="plan-state">Not on sale yet</p>}
           </li>
         ))}
       </ul>
+      <a href="/auth/signup" class="btn btn-ink btn-big plans-start">Create free account</a>
       <ul class="key" data-key hidden aria-label="What the squares mean">
         <li><i class="lit"></i>An account you run</li>
         <li><i></i>A free slot</li>

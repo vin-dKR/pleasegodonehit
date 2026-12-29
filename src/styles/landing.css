@@ -259,7 +259,48 @@
   @media (min-width: 640px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; } .plan { grid-row: span 8; grid-template-rows: subgrid; margin-bottom: 140px; } .plan:nth-child(n + 3) { margin-bottom: 0; } .pricing-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 900px) { .pricing-top { grid-template-columns: minmax(0, 1fr) minmax(0, 0.94fr); } }
   @media (min-width: 1120px) { .plans { grid-template-columns: repeat(4, minmax(0, 1fr)); } .plan { margin-bottom: 0; } }
-  @media (max-width: 639px) { .plans { gap: 16px; margin-top: 44px; } .plan.fits { margin-top: 118px; } }
+  /* Phones: tap a number and the match opens right below it. The numbers, all
+     four prices and the answer share one screen, so nobody scrolls to compare. */
+  .taps, .plan-why, .plans-start { display: none; }
+  @media (max-width: 639px) {
+    .pricing { padding-block: 64px; }
+    .pricing-top { gap: 26px; }
+    .pricing-note { margin-top: 14px; font-size: 17px; }
+    .slide > :not(.taps), .roomy, .plan-line, .flock, .plan-room, .plan .btn, .key, .plan:not(.fits) :is(.plan-why, .plan-state) { display: none; }
+    .finder { position: relative; gap: 14px; }
+    /* The open plan says it, so this line is only spoken. */
+    .finder > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .slide { display: block; }
+    .taps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .taps legend { margin-bottom: 7px; font-size: 17px; font-weight: 600; line-height: 1.3; }
+    .taps legend span { color: var(--muted); font-weight: 450; }
+    .taps label { position: relative; display: grid; place-items: center; height: 48px; border-radius: 15px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; touch-action: manipulation; transition: box-shadow var(--fast), background var(--fast), transform var(--mid) var(--spring); }
+    .taps label:active { transform: scale(0.95); }
+    .taps label:has(:checked) { background: color-mix(in srgb, var(--sky-fill) 16%, var(--surface)); box-shadow: inset 0 0 0 2.5px var(--sky-fill); }
+    .taps label:has(:focus-visible) { outline: 2.5px solid var(--sky-fill); outline-offset: 3px; }
+    .taps input { position: absolute; opacity: 0; pointer-events: none; }
+    .taps b { font-family: var(--font-display); font-stretch: 80%; font-weight: 800; font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+    .plans { gap: 0; margin-top: 16px; padding: 5px; border-radius: 25px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+    .plan { grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 0 12px; padding: 9px 15px; border-radius: 20px; background: none; box-shadow: none; }
+    .plan + .plan::before { content: ""; position: absolute; inset: 0 15px auto; height: 1px; background: var(--line-strong); }
+    .plan.fits { z-index: 1; min-height: 152px; padding-top: 12px; }
+    .plan.fits::before, .plan.fits + .plan::before { visibility: hidden; }
+    .plan h3 { font-size: 18px; line-height: 1.3; }
+    .plan-price { grid-area: 1 / 2 / span 2; display: grid; justify-items: end; gap: 3px; margin: 0; font-size: 14px; line-height: 1.1; }
+    .plan-price b { font-size: 34px; line-height: 0.9; }
+    .plan dl { grid-area: 2 / 1; display: flex; gap: 8px; margin: 0; border: 0; }
+    .plan dl > div { align-items: center; gap: 4px; padding: 0; border: 0; }
+    .plan dl > div + div::after { content: ""; width: 3px; height: 3px; margin-right: 4px; border-radius: 50%; background: var(--faint); }
+    .plan :is(dt, dd) { font-size: 15.5px; line-height: 1.4; }
+    .plan dd { min-width: 0; color: var(--text); font-family: inherit; font-stretch: normal; font-weight: 650; }
+    .plan :is(.plan-why, .plan-state) { grid-column: 1 / -1; padding-right: clamp(80px, 25vw, 100px); animation: rise var(--mid) var(--out); }
+    .plan-why { display: block; margin-top: 12px; font-size: 16px; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+    .plan-state { place-items: start; min-height: 0; margin-top: 4px; border: 0; }
+    .plan .perch { --m: clamp(60px, 18.5vw, 72px); left: auto; right: 14px; bottom: 3px; }
+    .plans-start { display: flex; margin-top: 16px; }
+    .pricing-foot { margin-top: 40px; padding-top: 32px; }
+  }
 
   /* ── FAQ ── */
   .faqs { padding-block: clamp(72px, 9vw, 132px); background: var(--surface); box-shadow: inset 0 1px 0 var(--line); }
