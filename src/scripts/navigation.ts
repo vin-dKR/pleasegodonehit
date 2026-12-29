@@ -1,7 +1,7 @@
-import { all } from "./workspace";
+import type { IconName } from "./icons";
+import { all, append, el, icon } from "./workspace";
 
 const SCREENS = ["upload", "accounts", "analytics", "library", "calendar"];
-const NAV_ICONS: Record<string, string> = { upload: "⇪", accounts: "👥", analytics: "📊", library: "🎬", calendar: "📅" };
 const titles = JSON.parse(document.getElementById("dash-config")!.textContent!) as Record<string, string>;
 const sections = all("[data-screen]");
 const nav = all("[data-nav]");
@@ -43,111 +43,98 @@ export function startNavigation(onChange: () => void) {
   showScreen(location.hash.slice(1));
 }
 
-type PaletteItem = { label: string; icon: string; hint?: string; run: () => void };
+type PaletteItem = { label: string; icon: IconName; hint?: string; group?: string; run: () => void };
 
-const palette = document.querySelector<HTMLElement>("[data-palette]");
-const paletteInput = document.querySelector<HTMLInputElement>("[data-palette-input]");
-const paletteList = document.querySelector<HTMLElement>("[data-palette-list]");
+const palette = document.querySelector<HTMLElement>("[data-palette]")!;
+const paletteInput = document.querySelector<HTMLInputElement>("[data-palette-input]")!;
+const paletteList = document.querySelector<HTMLElement>("[data-palette-list]")!;
 let paletteIndex = 0;
+let paletteItems: PaletteItem[] = [];
+let returnTo: Element | null = null;
+let extras: () => PaletteItem[] = () => [];
+export function paletteSource(source: () => PaletteItem[]) { extras = source; }
 
-const paletteItems: PaletteItem[] = [
-  ...SCREENS.map((k, i) => ({
-    label: titles[k] ?? k,
-    icon: NAV_ICONS[k] ?? "→",
-    hint: String(i + 1),
-    run: () => showScreen(k),
-  })),
-  { label: "Toggle theme", icon: "☀", run: () => document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click() },
-  { label: "Back to landing page", icon: "🏠", run: () => window.location.assign("/") },
+const screens: PaletteItem[] = SCREENS.map((k, i) => ({
+  label: k === "upload" ? "Upload" : titles[k] ?? k, icon: k as IconName, hint: String(i + 1), group: "Go to", run: () => showScreen(k),
+}));
+const chores: PaletteItem[] = [
+  { label: "Toggle theme", icon: "sun", run: () => (all("[data-theme-toggle]").find(b => b.offsetWidth) ?? all("[data-theme-toggle]")[0])?.click() },
+  { label: "Back to landing page", icon: "home", run: () => window.location.assign("/") },
 ];
 
-function filteredPaletteItems(): PaletteItem[] {
-  const q = (paletteInput?.value ?? "").trim().toLowerCase();
-  return q === "" ? paletteItems : paletteItems.filter((it) => it.label.toLowerCase().includes(q));
-}
-
 function highlight(index: number) {
-  if (!paletteList || index < 0 || index === paletteIndex) return;
-  const old = paletteList.children[paletteIndex];
-  const next = paletteList.children[index];
-  old?.classList.remove("active");
-  old?.setAttribute("aria-selected", "false");
+  const options = paletteList.querySelectorAll<HTMLElement>("[role=option]");
+  options[paletteIndex]?.classList.remove("active");
+  options[paletteIndex]?.setAttribute("aria-selected", "false");
+  paletteIndex = index;
+  const next = options[index];
   next?.classList.add("active");
   next?.setAttribute("aria-selected", "true");
-  paletteIndex = index;
+  next?.scrollIntoView({ block: "nearest" });
+  if (next) paletteInput.setAttribute("aria-activedescendant", next.id);
+  else paletteInput.removeAttribute("aria-activedescendant");
 }
 
 function renderPalette(): void {
-  if (!paletteList) return;
-  const items = filteredPaletteItems();
-  if (paletteIndex >= items.length) paletteIndex = Math.max(0, items.length - 1);
-  paletteList.textContent = "";
-  items.forEach((it, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = i === paletteIndex ? "pal-item active" : "pal-item";
-    btn.setAttribute("role", "option");
-    btn.setAttribute("aria-selected", String(i === paletteIndex));
-    const ic = document.createElement("span");
-    ic.textContent = it.icon;
-    const label = document.createElement("span");
-    label.textContent = it.label;
-    btn.appendChild(ic);
-    btn.appendChild(label);
-    if (it.hint) {
-      const kbd = document.createElement("span");
-      kbd.className = "kbd";
-      kbd.style.marginLeft = "auto";
-      kbd.textContent = it.hint;
-      btn.appendChild(kbd);
+  const q = paletteInput.value.trim().toLowerCase();
+  const more = extras();
+  const pool = [...screens, ...more.filter(x => !x.group), ...chores, ...more.filter(x => x.group)];
+  // Clips only join in once you type, so the resting list stays short.
+  paletteItems = (q ? pool.filter(it => it.label.toLowerCase().includes(q)) : pool.filter(it => it.group !== "Clips")).slice(0, 40);
+  paletteList.replaceChildren();
+  let group = "";
+  paletteItems.forEach((it, i) => {
+    const heading = it.group ?? "Actions";
+    if (heading !== group) {
+      group = heading;
+      const label = el("p", "palette-group", heading);
+      label.setAttribute("role", "presentation");
+      append(paletteList, label);
     }
-    btn.addEventListener("click", () => {
-      closePalette();
-      it.run();
-    });
-    btn.addEventListener("mouseenter", () => highlight(i));
-    paletteList.appendChild(btn);
+    const btn = el("button", "palette-item");
+    btn.type = "button";
+    btn.id = "palette-" + i;
+    btn.tabIndex = -1;
+    btn.setAttribute("role", "option");
+    append(btn, icon(it.icon), el("span", "", it.label));
+    if (it.hint) append(btn, el("kbd", "kbd", it.hint));
+    btn.addEventListener("click", () => { closePalette(); it.run(); });
+    btn.addEventListener("pointermove", () => { if (paletteIndex !== i) highlight(i); });
+    append(paletteList, btn);
   });
-  if (items.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "px-4 py-6 text-center text-[13px] text-muted";
-    empty.textContent = "Nothing matches. The algorithm giveth not.";
-    paletteList.appendChild(empty);
-  }
+  if (!paletteItems.length) append(paletteList, el("p", "palette-none", "Nothing matches. The algorithm giveth not."));
+  highlight(0);
 }
 
 function openPalette(): void {
-  if (!palette) return;
+  returnTo = document.activeElement;
   palette.hidden = false;
-  paletteIndex = 0;
-  if (paletteInput) paletteInput.value = "";
+  paletteInput.value = "";
   renderPalette();
-  paletteInput?.focus();
+  paletteInput.focus();
 }
 
 function closePalette(): void {
-  if (palette) palette.hidden = true;
+  palette.hidden = true;
+  if (returnTo instanceof HTMLElement) returnTo.focus({ preventScroll: true });
 }
 
 document.querySelector("[data-palette-btn]")?.addEventListener("click", openPalette);
-palette?.addEventListener("click", (e) => {
-  if (e.target === palette) closePalette();
-});
-paletteInput?.addEventListener("input", () => {
-  paletteIndex = 0;
-  renderPalette();
-});
-paletteInput?.addEventListener("keydown", (e) => {
-  const items = filteredPaletteItems();
+palette.addEventListener("click", (e) => { if (e.target === palette) closePalette(); });
+paletteInput.addEventListener("input", renderPalette);
+paletteInput.addEventListener("keydown", (e) => {
+  const last = paletteItems.length - 1;
   if (e.key === "ArrowDown") {
     e.preventDefault();
-    highlight(Math.min(items.length - 1, paletteIndex + 1));
+    highlight(paletteIndex >= last ? 0 : paletteIndex + 1);
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
-    highlight(Math.max(0, paletteIndex - 1));
+    highlight(paletteIndex <= 0 ? Math.max(0, last) : paletteIndex - 1);
+  } else if (e.key === "Tab") {
+    e.preventDefault();
   } else if (e.key === "Enter") {
     e.preventDefault();
-    const item = items[paletteIndex];
+    const item = paletteItems[paletteIndex];
     if (item) {
       closePalette();
       item.run();
@@ -159,12 +146,12 @@ document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    if (palette?.hidden === false) closePalette();
-    else openPalette();
+    if (palette.hidden) openPalette();
+    else closePalette();
     return;
   }
   if (e.key === "Escape") {
-    if (palette && !palette.hidden) closePalette();
+    if (!palette.hidden) closePalette();
     return;
   }
   // 1–5 jump between screens when not typing in a field.

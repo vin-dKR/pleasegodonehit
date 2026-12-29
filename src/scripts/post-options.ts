@@ -1,5 +1,6 @@
 import type { Account, Creator, Draft, Options, Workspace } from "../lib/contracts";
-import { append, action, api, el, hint, identity, problem, select } from "./workspace";
+import type { IconName } from "./icons";
+import { append, action, api, el, hint, icon, identity, problem, segmented, select } from "./workspace";
 
 const labels: Record<string, string> = {
   private: "Private", public: "Public", unlisted: "Unlisted", account: "Your X account’s visibility",
@@ -9,31 +10,64 @@ const labels: Record<string, string> = {
 type CheckKey = "comments" | "duet" | "stitch" | "ownBrand" | "branded" | "synthetic" | "consent";
 const interactions: [CheckKey, string][] = [["comments", "Comments"], ["duet", "Duet"], ["stitch", "Stitch"]];
 
-function field(label: string, control: Node) {
-  const wrapper = el("label", "dash-field", label);
-  append(wrapper, control);
+function field(label: string, control: Node, extra?: Node) {
+  const wrapper = el("label", "field-label");
+  const top = el("span", "field-top");
+  append(top, el("span", "", label));
+  if (extra) append(top, extra);
+  append(wrapper, top, control);
   return wrapper;
 }
 
+// A question and its short answer on one line.
+function question(label: string, control: Node) {
+  const wrapper = el("label", "question");
+  append(wrapper, el("span", "", label), control);
+  return wrapper;
+}
+
+type Measure = (text: string) => number;
+const characters: Measure = text => text.length;
+const utf8: Measure = text => new TextEncoder().encode(text).length;
+// Same weighting the server applies to X posts.
+const weighted: Measure = text => Array.from(text).reduce((n, c) => n + (c.codePointAt(0)! > 4351 ? 2 : 1), 0);
+
+function counter(input: HTMLInputElement | HTMLTextAreaElement, limit: number, measure: Measure) {
+  const node = el("span", "counter");
+  node.setAttribute("aria-hidden", "true");
+  const update = () => {
+    const used = measure(input.value);
+    node.textContent = used > limit * 0.8 ? String(limit - used) : String(used);
+    node.title = `${used.toLocaleString()} of ${limit.toLocaleString()}`;
+    node.style.setProperty("--p", String(Math.min(1, used / limit)));
+    node.classList.toggle("near", used > limit * 0.9 && used <= limit);
+    node.classList.toggle("over", used > limit);
+  };
+  input.addEventListener("input", update);
+  update();
+  return node;
+}
+
 function link(title: string, href: string) {
-  const a = el("a", "text-acc underline", title);
+  const a = el("a", "link", title);
   a.href = href;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
   return a;
 }
 
-function caption(options: Options, name = "Caption", maxLength?: number) {
+function caption(options: Options, name: string, limit: number, {hard = true, measure = characters} = {}) {
   const input = el("textarea", "field");
   input.rows = 3;
-  if (maxLength) input.maxLength = maxLength;
+  if (hard) input.maxLength = limit;
+  input.dataset.caption = "";
   input.value = options.caption;
   input.oninput = () => options.caption = input.value;
-  return field(name, input);
+  return field(name, input, counter(input, limit, measure));
 }
 
 function checkbox(label: string, checked: boolean, change: (on: boolean) => void, required = false) {
-  const wrapper = el("label", "dash-check");
+  const wrapper = el("label", "check");
   const input = el("input");
   input.type = "checkbox";
   input.required = required;
@@ -53,6 +87,7 @@ function privacy(options: Options, choices: string[]) {
   picker.oninput = () => options.privacy = picker.value;
   return picker;
 }
+const eyes: Partial<Record<string, IconName>> = {private: "cancel", SELF_ONLY: "cancel", unlisted: "link"};
 
 export function youtubeNotice(schedule: boolean) {
   const label = schedule ? "Schedule" : "Publish";
@@ -80,7 +115,9 @@ function youtube(options: Options, root: HTMLElement, data: Workspace) {
   title.value = options.title || "";
   title.oninput = () => options.title = title.value;
   const picker = privacy(options, ["private", "unlisted", "public"]);
-  append(root, field("YouTube title · up to 100 characters", title), caption(options, "Description · up to 5,000 bytes"), field("Visibility", picker));
+  title.placeholder = "What stops the scroll?";
+  append(root, field("YouTube title", title, counter(title, 100, characters)),
+    caption(options, "Description", 5000, {hard: false, measure: utf8}), field("Visibility", segmented(picker, eyes)));
   if (data.previewOnly) {
     append(root, hint("Preview only. Your choice is saved with this draft. Nothing is sent to YouTube."));
   } else if (data.youtubePrivate) {
@@ -88,6 +125,7 @@ function youtube(options: Options, root: HTMLElement, data: Workspace) {
     // A saved Public or Unlisted option shouldn't count as a valid selection
     // here. Keep the draft untouched until its creator explicitly chooses.
     if (picker.value !== "private") picker.value = "";
+    picker.dispatchEvent(new Event("sync"));
     const warning = hint("Only private YouTube uploads are enabled. Choose Private to continue.");
     const update = () => warning.hidden = picker.value === "private";
     picker.addEventListener("input", update);
@@ -99,12 +137,14 @@ function youtube(options: Options, root: HTMLElement, data: Workspace) {
     ["synthetic", "Does this include realistic altered or synthetic content?"],
     ["paidPromotion", "Does this contain paid promotion?"],
   ] as const;
+  const answers = el("div", "questions");
   for (const [key, label] of declarations) {
     const choice = select(label, [["", "Choose…"], ["true", "Yes"], ["false", "No"]], String(options[key] ?? ""));
     choice.required = true;
     choice.oninput = () => options[key] = choice.value ? choice.value === "true" : undefined;
-    append(root, field(label, choice));
+    append(answers, question(label, segmented(choice)));
   }
+  append(root, answers);
   append(root, hint("We won’t request subscriber notifications."));
 
 }
@@ -112,23 +152,24 @@ function youtube(options: Options, root: HTMLElement, data: Workspace) {
 function direct(root: HTMLElement, options: Options, creator: Creator, data: Workspace, draft: Draft) {
   append(root, hint(`Posting to ${creator.nickname || creator.username} · maximum ${creator.maxDuration} seconds`));
   if (draft.media.duration > creator.maxDuration) {
-    append(root, el("p", "text-warn", "This clip is too long for this creator. Choose a shorter clip."));
+    append(root, el("p", "problem", "This clip is too long for this creator. Choose a shorter clip."));
     return;
   }
   const picker = privacy(options, creator.privacy);
   const privateOnly = data.tiktokPrivate;
   if (privateOnly) append(root, hint("Unaudited TikTok access requires a private account and Only me visibility."));
-  append(root, caption(options, "TikTok title and hashtags · up to 2,200 characters", 2200), field("Visibility", picker));
+  append(root, caption(options, "TikTok title and hashtags", 2200), field("Visibility", segmented(picker, eyes)));
+  const allowed = el("div", "check-row");
   for (const [key, label] of interactions) {
     const disabled = key === "comments" ? creator.commentDisabled : key === "duet" ? creator.duetDisabled : creator.stitchDisabled;
     if (disabled) options[key] = false;
     const {wrapper, input} = checkbox("Allow " + label.toLowerCase(), !!options[key], yes => options[key] = yes);
     input.disabled = disabled;
-    append(root, wrapper);
+    append(allowed, wrapper);
   }
-  append(root, checkbox("This video contains AI-generated content", !!options.synthetic, yes => options.synthetic = yes).wrapper);
+  append(root, allowed, checkbox("This video contains AI-generated content", !!options.synthetic, yes => options.synthetic = yes).wrapper);
 
-  const commercial = el("div", "grid gap-2");
+  const commercial = el("div", "nested");
   const note = hint("");
   const terms = hint("");
   const brandedAllowed = (p: string) => ["MUTUAL_FOLLOW_FRIENDS", "PUBLIC_TO_EVERYONE"].includes(p);
@@ -149,6 +190,7 @@ function direct(root: HTMLElement, options: Options, creator: Creator, data: Wor
     for (const opt of picker.options) {
       opt.disabled = !!opt.value && ((!!options.branded && !brandedAllowed(opt.value)) || (privateOnly && opt.value !== "SELF_ONLY"));
     }
+    picker.dispatchEvent(new Event("sync"));
     const missing = open && !options.ownBrand && !options.branded;
     own.input.setCustomValidity(missing ? "Choose your brand, a third party, or both." : "");
     note.textContent = missing ? "Choose your brand, a third party, or both." :
@@ -174,8 +216,8 @@ function tiktok(options: Options, root: HTMLElement, data: Workspace, draft: Dra
   if (data.tiktokDraft) modes.push(["draft", "Send to TikTok inbox"]);
   const picker = select("TikTok delivery", modes, options.mode);
   picker.required = true;
-  const controls = el("div", "dash-stack");
-  append(root, field("TikTok delivery", picker), controls);
+  const controls = el("div", "stack");
+  append(root, field("TikTok delivery", segmented(picker, {direct: "bolt", draft: "inbox"})), controls);
   let load = 0;
   async function showMode() {
     const generation = ++load;
@@ -186,7 +228,7 @@ function tiktok(options: Options, root: HTMLElement, data: Workspace, draft: Dra
         consent(options, "I authorize delivery of this clip to my TikTok inbox."));
       controls.dataset.ready = "true";
     } else if (picker.value === "direct") {
-      append(controls, hint("Checking the creator’s current settings…"));
+      append(controls, el("p", "hint loading-line", "Checking the creator’s current settings…"));
       try {
         const creator = await api<Creator>("creator?id=" + encodeURIComponent(account.id));
         if (generation !== load || !controls.isConnected) return;
@@ -195,7 +237,7 @@ function tiktok(options: Options, root: HTMLElement, data: Workspace, draft: Dra
         // Fetching creator settings never grants posting consent.
       } catch (e) {
         if (generation !== load) return;
-        controls.replaceChildren(el("p", "text-warn", problem(e)), action("Check again", showMode));
+        controls.replaceChildren(el("p", "problem", problem(e)), action("Check again", showMode));
       }
     }
   }
@@ -210,12 +252,22 @@ function tiktok(options: Options, root: HTMLElement, data: Workspace, draft: Dra
 }
 
 export function renderOptions(account: Account | undefined, options: Options, data: Workspace, draft: Draft, remove: () => void) {
-  const root = el("article", "dash-card dash-stack");
-  const top = el("div", "dash-row");
-  append(top, account ? identity(account) : hint("Missing account"), action("Remove", remove));
+  const root = el("article", "panel post");
+  const top = el("div", "row post-top");
+  const state = el("span", "post-state");
+  const close = action("", () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return remove();
+    root.classList.add("leaving");
+    window.setTimeout(remove, 170);
+  }, "btn-icon");
+  close.setAttribute("aria-label", "Remove " + (account?.handle ?? "account"));
+  close.title = "Remove";
+  append(close, icon("close", 17));
+  append(top, account ? identity(account) : hint("Missing account"), state, close);
   append(root, top);
+  if (account) root.dataset.account = account.id;
   if (!account || account.status !== "active" || !data.providers[account.provider]) {
-    append(root, el("p", "text-warn", "Reconnect this account or remove it before publishing."));
+    append(root, el("p", "problem", "Reconnect this account or remove it before publishing."));
     root.dataset.ready = "false";
     return root;
   }
@@ -223,7 +275,7 @@ export function renderOptions(account: Account | undefined, options: Options, da
     case "youtube": youtube(options, root, data); break;
     case "tiktok": tiktok(options, root, data, draft, account); break;
     case "x": {
-      append(root, caption(options, "X post"), hint("Uses the visibility of your X account. No duplicate or substantially similar posts, including from other accounts."),
+      append(root, caption(options, "X post", 280, {hard: false, measure: weighted}), hint("Uses the visibility of your X account. No duplicate or substantially similar posts, including from other accounts."),
         checkbox("This clip was made with AI", !!options.synthetic, yes => options.synthetic = yes).wrapper,
         checkbox("This is a paid partnership", !!options.paidPromotion, yes => options.paidPromotion = yes).wrapper,
         hint("X API usage · " + data.xCost),
@@ -246,23 +298,25 @@ export function renderOptions(account: Account | undefined, options: Options, da
       choices.id = "source-" + account.id;
       for (const job of recent) append(choices, new Option(job.handle, job.providerId!));
       source.setAttribute("list", choices.id);
-      append(root, caption(options, "Facebook caption", 2200), hint("Public Page Reel · 9:16 · 3 to 90 seconds"), choices,
+      append(root, caption(options, "Facebook caption", 2200), hint("Public Page Reel. 9:16, 3 to 90 seconds."), choices,
         field("Crosspost a published Facebook video ID (optional)", source),
         hint("Use an original Facebook video ID from this clip’s results. The Pages must allow crossposting."));
       break;
     }
     case "instagram":
-      append(root, caption(options, "Instagram caption", 2200), hint("Public Instagram Reel · Reels tab only · Creator or Business account · 3 to 900 seconds · up to 300 MB"));
+      append(root, caption(options, "Instagram caption", 2200), hint("Public Reel, shown in the Reels tab only. Creator or Business account, 3 to 900 seconds, up to 300 MB."));
       break;
   }
   return root;
 }
 
 export function reviewRow(account: Account, o: Options, data: Workspace) {
-  const root = el("article", "dash-card grid gap-2");
-  append(root, identity(account), el("strong", "text-acc", labels[o.privacy] ?? o.privacy));
-  if (o.title) append(root, el("strong", "whitespace-pre-wrap", o.title));
-  if (o.mode !== "draft") append(root, el("p", "whitespace-pre-wrap", o.caption || "No caption"));
+  const root = el("article", "review-row");
+  const top = el("div", "row");
+  append(top, identity(account), el("strong", "visibility", labels[o.privacy] ?? o.privacy));
+  append(root, top);
+  if (o.title) append(root, el("strong", "review-title", o.title));
+  if (o.mode !== "draft") append(root, el("p", o.caption ? "review-caption" : "review-caption none", o.caption || "No caption"));
   if (account.provider === "youtube") {
     append(root, hint([o.madeForKids ? "Made for kids" : "Not made for kids",
       o.synthetic ? "Altered or synthetic" : "No realistic alterations",

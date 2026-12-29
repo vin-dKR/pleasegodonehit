@@ -1,77 +1,55 @@
-// Landing page enhancements: scrolled nav, mobile menu, section spy, scroll
-// reveals and mouse-tracking card spotlights. Everything here
-// is progressive enhancement — the page reads fine without it.
+// Landing page enhancements: scrolled nav, mobile menu, section spy and small
+// demos. Everything here is progressive enhancement. The page reads fine
+// without it.
 
-export {}; // module scope — keeps these top-level names out of the global scope
+export {}; // module scope keeps these top-level names out of the global scope
 
-const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// --- 1. Nav: gains a shadow once the page scrolls ---
+// Nav turns solid once it leaves the sky.
 const nav = document.querySelector<HTMLElement>(".site-nav");
-function onScroll(): void {
-  nav?.classList.toggle("scrolled", window.scrollY > 8);
-}
+const onScroll = () => nav?.classList.toggle("scrolled", window.scrollY > 24);
 window.addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
-// --- 2. Mobile menu ---
+// Mobile menu
 const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-btn]");
 const menu = document.querySelector<HTMLElement>("[data-menu]");
-const menuIcon = document.querySelector<HTMLElement>("[data-menu-icon]");
-
 function setMenu(open: boolean): void {
   menu?.classList.toggle("open", open);
+  nav?.classList.toggle("menu-open", open);
   menuBtn?.setAttribute("aria-expanded", String(open));
   menuBtn?.setAttribute("aria-label", open ? "Close menu" : "Open menu");
-  if (menuIcon) menuIcon.textContent = open ? "✕" : "☰";
 }
-menuBtn?.addEventListener("click", () => setMenu(!(menu?.classList.contains("open") ?? false)));
-menu?.addEventListener("click", (e) => {
-  if (e.target instanceof HTMLElement && e.target.closest("a")) setMenu(false);
+menuBtn?.addEventListener("click", () => setMenu(!menu?.classList.contains("open")));
+menu?.addEventListener("click", (e) => { if (e.target instanceof HTMLElement && e.target.closest("a")) setMenu(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !menu?.classList.contains("open")) return;
+  setMenu(false);
+  menuBtn?.focus();
 });
 
-// --- 3. Section spy: highlight the nav link for the section in view ---
+// Highlight the nav link for the section in view.
 const spyLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-spy]"));
-if (spyLinks.length > 0) {
-  const spy = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        for (const l of spyLinks) l.classList.toggle("active", l.dataset.spy === entry.target.id);
-      }
-    },
-    { rootMargin: "-35% 0px -55% 0px" },
-  );
-  for (const l of spyLinks) {
-    const section = document.getElementById(l.dataset.spy ?? "");
-    if (section) spy.observe(section);
+const spy = new IntersectionObserver((entries) => {
+  for (const entry of entries) for (const l of spyLinks) {
+    if (l.dataset.spy === entry.target.id) l.classList.toggle("active", entry.isIntersecting);
   }
+}, { rootMargin: "-35% 0px -55% 0px" });
+for (const l of spyLinks) {
+  const section = document.getElementById(l.dataset.spy ?? "");
+  if (section) spy.observe(section);
 }
 
-// --- 4. Scroll reveals (elements opt in with .reveal, staggered via --i) ---
-const revealEls = Array.from(document.querySelectorAll<HTMLElement>(".reveal"));
-if (REDUCED) {
-  for (const el of revealEls) el.classList.add("in");
-} else {
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add("in");
-          io.unobserve(e.target);
-        }
-      }
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
-  );
-  for (const el of revealEls) io.observe(el);
-}
-
-// --- 5. Mouse-tracking spotlight on .spot cards ---
-for (const el of document.querySelectorAll<HTMLElement>(".spot")) {
-  el.addEventListener("pointermove", (e) => {
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+// The clip leans toward the pointer.
+const altar = document.querySelector<HTMLElement>(".altar");
+if (altar && !still && window.matchMedia("(hover: hover)").matches) {
+  document.querySelector(".sky")?.addEventListener("pointermove", (e) => {
+    const { clientX, clientY } = e as PointerEvent;
+    altar.style.setProperty("--px", (clientX / window.innerWidth - 0.5).toFixed(3));
+    altar.style.setProperty("--py", (clientY / window.innerHeight - 0.5).toFixed(3));
   });
 }
+
+// Sample account rows can be picked, so the halo explains itself.
+for (const row of document.querySelectorAll<HTMLElement>("[data-demo]")) row.addEventListener("click", () => row.classList.toggle("on"));

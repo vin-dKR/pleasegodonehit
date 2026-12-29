@@ -123,11 +123,22 @@ src/
     distribute.ts        # validation, revision checks and atomic approval
     outbox.ts, quota.ts  # durable dispatch, actions and shared capacity
     workspace.ts         # private library, calendar jobs and usage
-  components/            # ThemeToggle, EmptyState
+  components/            # Logo, Icon, Network, ThemeToggle, EmptyState
   scripts/
-    dashboard.ts         # dashboard: hash routing, publishing review, ⌘K palette, filters, toasts
-    landing.ts           # landing: scroll reveals, count-ups, section spy, mobile menu, spotlights
-  styles/global.css      # Tailwind v4 tokens + component classes + animations (design system)
+    dashboard.ts         # drafts, autosave, uploads, review and publishing
+    navigation.ts        # hash routing, number keys and the ⌘K palette
+    workspace.ts         # shared helpers, account browser, segmented controls, toasts
+    post-options.ts      # per-destination fields, counters and review rows
+    results.ts           # library wall, grouped results, analytics and calendar
+    player.ts            # clip player, hover scrubbing and browser-made posters
+    polish.ts            # drop anywhere, app overlay, readiness and the blessing
+    ask.ts               # in-app confirm and prompt dialogs
+    icons.ts             # icon and network mark paths
+    landing.ts           # landing: section spy, mobile menu, pointer tilt
+  styles/
+    global.css           # entry, imports the three files below in order
+    base.css             # tokens, type, buttons, fields, status (design system)
+    app.css, landing.css # dashboard screens, public pages
 worker/
   index.ts, consume.ts   # scheduled cleanup, queue delivery and recovery
 ```

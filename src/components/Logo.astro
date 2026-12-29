@@ -1,0 +1,16 @@
+---
+// The mark: a vertical clip wearing a halo.
+interface Props {
+  size?: number;
+  word?: boolean;
+}
+const { size = 30, word = true } = Astro.props;
+---
+<span class="logo">
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <ellipse class="logo-halo" cx="16" cy="5.2" rx="8.2" ry="2.9" stroke="var(--halo-line)" stroke-width="2.4" />
+    <rect x="8.5" y="11" width="15" height="19.5" rx="4.2" fill="currentColor" />
+    <path class="logo-play" d="M14 17.3v7a.5.5 0 0 0 .77.42l5.3-3.5a.5.5 0 0 0 0-.84l-5.3-3.5a.5.5 0 0 0-.77.42Z" fill="var(--logo-cut, var(--bg))" />
+  </svg>
+  {word && <span class="logo-word">PleaseGod<b>OneHit</b></span>}
+</span>

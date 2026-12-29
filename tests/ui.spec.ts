@@ -502,7 +502,7 @@ for (const width of [1366, 390]) {
         {...sample,id:"inbox",status:"awaiting_creator_action",provider:"tiktok"},
       ];
       const {changes, errors, reads} = await mount(page,ws);
-      page.on("dialog", d => d.accept());
+      page.on("dialog", () => { throw new Error("Browser dialogs were replaced by the in-app one"); });
       await page.goto(origin+"/dashboard#library");
       await page.locator('[data-view="jobs"]').click();
       await expect(page.locator("#job-done")).toContainText("confirmed-id");
@@ -510,13 +510,129 @@ for (const width of [1366, 390]) {
       await expect(page.locator("#job-inbox")).toContainText("Awaiting creator action");
       for (const [id,label] of [["failed","Retry this post"],["quota","Defer until reset"],["pending","Cancel"]] as const) {
         const btn = page.locator("#job-"+id).getByRole("button",{name:label});
+        // Dismissing the question must leave the job alone.
         await btn.click();
+        await expect(page.locator("#ask")).toContainText("@youtube100");
+        await page.locator("#ask-cancel").click();
+        await expect(page.locator("#ask")).toBeHidden();
+        await expect(btn).toHaveCount(1);
+        await btn.click();
+        await page.locator("#ask-confirm").click();
         await expect(btn).toHaveCount(0);
       }
       expect(reads).toEqual(["/api/workspace", ...Array(3).fill("/api/workspace?scope=results")]);
       expect(changes).toEqual([{id:"failed",action:"retry"},{id:"quota",action:"defer"},{id:"pending",action:"cancel"}]);
       await expect(page.locator("#job-done")).toContainText("Published");
       await expect(page.locator("#job-pending")).toContainText("Cancelled");
+      expect(errors).toEqual([]);
+    });
+
+    test("visible controls, readiness and the app overlay follow the destination being edited", async ({page}) => {
+      const {requests, errors} = await mount(page,fixture());
+      await page.goto(origin+"/dashboard");
+      await expect(page.locator("#dropzone")).toBeEnabled();
+      await upload(page);
+      await expect(page.locator("#mock")).toBeHidden();
+      await choose(page,"@youtube100");
+      await choose(page,"@instagram100");
+      const card = page.locator("#options article").filter({hasText:"@youtube100"});
+      await expect(card.locator(".post-state")).toHaveText("4 to fill in");
+      await expect(page.locator("#lineup button")).toHaveCount(2);
+      // Use the drawn segments, as a mouse or touch user does.
+      await card.locator("input").first().fill("Wait for the ending");
+      await card.locator(".seg").filter({hasText:/^Unlisted$/}).click();
+      for (const row of await card.locator(".question").all()) await row.locator(".seg").filter({hasText:"No"}).click();
+      await expect(card.getByRole("combobox",{name:"Visibility",exact:true})).toHaveValue("unlisted");
+      await expect(card.locator(".post-state")).toHaveText("Ready");
+      await expect(page.locator("#mock")).toContainText("Wait for the ending");
+      await expect(page.locator("#ready-note")).toHaveText("3 checks to go.");
+      await approveRights(page);
+      await expect(page.locator("#review")).toHaveClass(/lit/);
+      // A second original on the same network is flagged before review.
+      await choose(page,"@instagram99");
+      await expect(page.locator("#ready-note")).toHaveText("Pick one original for Instagram.");
+      await expect(page.locator("#review")).not.toHaveClass(/lit/);
+      await page.locator("#review").click();
+      await expect(page.locator("#validation")).toContainText("Choose one original");
+      expect(requests).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
+    test("results group by clip, and account changes need an explicit yes", async ({page}) => {
+      const ws = fixture();
+      const sample = {provider:"youtube" as const,handle:"@youtube1",message:null,providerId:null,url:null,
+        scheduledAt:Date.now(),updatedAt:Date.now(),retryable:false};
+      ws.jobs = [
+        {...sample,id:"a1",draftId:"a",title:"First clip",status:"published"},
+        {...sample,id:"b1",draftId:"b",title:"Second clip",status:"failed"},
+        {...sample,id:"a2",draftId:"a",title:"First clip",status:"queued",provider:"tiktok"},
+      ];
+      const {errors} = await mount(page,ws);
+      const changes: object[] = [];
+      await page.route(origin+"/api/account", route => {
+        const body = route.request().postDataJSON();
+        changes.push(body);
+        const account = ws.accounts.find(a => a.id === body.id)!;
+        if (body.action === "group") account.group = body.group;
+        else account.status = "disconnected";
+        return route.fulfill({json:{ok:true,revoked:true}});
+      });
+      await page.goto(origin+"/dashboard#library");
+      await page.locator('[data-view="jobs"]').click();
+      await expect(page.locator("#results section")).toHaveCount(2);
+      await expect(page.locator("#results section").first().locator("article")).toHaveCount(2);
+      await expect(page.locator("#results section").first()).toContainText("1 published");
+      await page.locator("#job-filter").selectOption("failed");
+      await expect(page.locator("#results article")).toHaveCount(1);
+
+      await page.locator('[data-nav="accounts"]:visible').click();
+      await page.locator("#connections").getByRole("searchbox").fill("@x100");
+      const row = page.locator("#connections article");
+      await row.getByRole("button",{name:/Change group/}).click();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#ask")).toBeHidden();
+      expect(changes).toEqual([]);
+      await row.getByRole("button",{name:/Change group/}).click();
+      await page.locator("#ask-input").fill("Campaign A");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#connections")).toContainText("Campaign A");
+      await page.locator("#connections").getByRole("searchbox").fill("@x100");
+      await row.hover();
+      await row.getByRole("button",{name:"Disconnect"}).click();
+      await expect(page.locator("#ask")).toContainText("cancels its pending posts");
+      await page.locator("#ask-confirm").click();
+      await expect(page.locator("#account-count")).toContainText("499 accounts");
+      expect(changes).toEqual([{id:"x99",action:"group",group:"Campaign A"},{id:"x99",action:"disconnect"}]);
+      expect(errors).toEqual([]);
+    });
+
+    test("drop anywhere uploads one clip and the palette opens clips by name", async ({page}) => {
+      const ws = fixture();
+      ws.drafts = [clip("finale")];
+      const {errors} = await mount(page,ws);
+      await page.goto(origin+"/dashboard");
+      await expect(page.locator("#dropzone")).toBeEnabled();
+      const files = (count: number) => page.evaluateHandle(n => {
+        const data = new DataTransfer();
+        for (let i = 0; i < n; i++) data.items.add(new File([new Uint8Array(32)], "launch.mp4", {type:"video/mp4"}));
+        return data;
+      }, count);
+      await page.dispatchEvent("body","dragenter",{dataTransfer:await files(2)});
+      await expect(page.locator("#drop-veil")).toBeVisible();
+      await page.dispatchEvent("body","drop",{dataTransfer:await files(2)});
+      await expect(page.locator("#drop-veil")).toBeHidden();
+      await expect(page.locator("[data-toasts]")).toContainText("Drop one clip at a time.");
+      await expect(page.locator("#asset")).toBeHidden();
+      await page.dispatchEvent("body","drop",{dataTransfer:await files(1)});
+      await expect(page.locator("#preview")).toHaveAttribute("src","/api/media?id=new");
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.keyboard.type("fina");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#title")).toHaveValue("finale");
+      // Playing a library clip must not open its draft.
+      await page.locator('[data-nav="library"]:visible').click();
+      await page.locator("#clips article").first().getByRole("switch",{name:"Play clip"}).click();
+      await expect(page.locator('[data-screen="library"]')).toBeVisible();
       expect(errors).toEqual([]);
     });
 

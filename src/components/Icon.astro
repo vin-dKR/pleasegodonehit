@@ -1,0 +1,9 @@
+---
+import { iconMarkup, type IconName } from "../scripts/icons";
+interface Props {
+  name: IconName;
+  size?: number;
+}
+const { name, size } = Astro.props;
+---
+<Fragment set:html={iconMarkup(name, size)} />

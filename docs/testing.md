@@ -6,8 +6,8 @@ Run from the project root with Node 24 or later and `npm ci`. The browser suite 
 | --- | --- |
 | `npm test` | 64 passed, no skips |
 | `npm run test:cloudflare` | 11 passed, including four storage tests also in the first suite |
-| `npm run test:ui` | 22 passed in local Chrome at 1366 and 390 px widths |
-| `npm run typecheck` | 74 files, zero errors, warnings or hints in diagnostics |
+| `npm run test:ui` | 28 passed in local Chrome at 1366 and 390 px widths |
+| `npm run typecheck` | 81 files, zero errors, warnings or hints in diagnostics |
 | `npm run build` | Astro SSR build passed. The Cloudflare adapter warns about runtime Sharp. Video validation does not use Sharp. |
 | `npm run worker:check` | Dry run bundled the Worker with DB, MEDIA and PUBLISH. No deployment. |
 | `npm run db:generate` | No schema drift |
@@ -20,7 +20,7 @@ Run from the project root with Node 24 or later and `npm ci`. The browser suite 
 - A generated H.264 clip padded past 16 MiB went through signed multipart PUTs, length rejection, finalization replay and range preview. Two simultaneous confirmations created one batch and three jobs. Three separate YouTube OAuth fixtures each received the same bytes exactly once with distinct titles, captions and visibility. Confirmed video IDs matched the selected channels and the shared quota fell from 100 to 97. The 4 GB boundary was validated separately without transferring 4 GB.
 - SQLite tests covered concurrent batches at the per-clip limit, duplicate checks against earlier jobs, retrying a single failed YouTube channel without replaying two successes, tenant isolation, 100 YouTube grants and stable reconnects, multiple accounts on each other provider, 101 Page crossposts across distinct grants, expired and revoked access, disconnect during a live lookup, deletion, duplicate suppression, scheduling, retry isolation, lost responses, redelivery, partial success, processing failure and TikTok inbox delivery.
 - The quota test ran two eligible requests for each of 100 customers. The first 100 started across 100 customers and the remaining 100 waited. Concurrent D1 reservations, the minute cap, project configuration and the Pacific reset across daylight saving changes were checked separately.
-- The browser suite rendered the project’s actual templates and client scripts with a fixture identity and intercepted routes. It exercised empty states, 500 connections, three YouTube selections saved through reload, per-channel visibility in review, disclosures, review, scheduling and independent result actions. A browser submission at each width also went through the SQLite-backed approval and consumer code.
+- The browser suite rendered the project’s actual templates and client scripts with a fixture identity and intercepted routes. It exercised empty states, dropping a file anywhere, in-app confirmations, readiness hints, results grouped by clip, 500 connections, three YouTube selections saved through reload, per-channel visibility in review, disclosures, review, scheduling and independent result actions. A browser submission at each width also went through the SQLite-backed approval and consumer code.
 - Wrangler applied the migrations to a clean local database, a copy of the existing demo and the checkout's local D1 state. The original 12 accounts, 6 videos, 24 distributions and 1 settings row were unchanged. Each database had zero real workspaces. The automated migration tests build fresh and populated SQLite fixtures.
 
 ## Speed checks

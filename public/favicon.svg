@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#d6f44a" transform="rotate(-6 32 32)"/>
-  <text x="32" y="44" font-size="34" text-anchor="middle">🙏</text>
+  <rect width="64" height="64" rx="15" fill="#1746c8"/>
+  <ellipse cx="32" cy="14" rx="14" ry="4.6" fill="none" stroke="#ffd93b" stroke-width="4"/>
+  <rect x="20" y="23" width="24" height="32" rx="6.5" fill="#fff"/>
+  <path d="M28.5 33.2v11.6a.9.9 0 0 0 1.4.75l8.7-5.8a.9.9 0 0 0 0-1.5l-8.7-5.8a.9.9 0 0 0-1.4.75Z" fill="#1746c8"/>
 </svg>

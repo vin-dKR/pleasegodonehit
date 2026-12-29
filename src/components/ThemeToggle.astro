@@ -1,64 +1,46 @@
 ---
-// Theme toggle button. Persists to localStorage (instant) and best-effort to
-// the server so the preference survives across devices. Size variants match the
-// two placements (nav vs dashboard topbar).
-interface Props {
-  size?: number;
-}
-const { size = 38 } = Astro.props;
+// Theme toggle. Persists to localStorage on public pages and best-effort to the
+// server in the dashboard. The new theme spreads out from the button.
+import Icon from "./Icon.astro";
 ---
-
-<button
-  type="button"
-  data-theme-toggle
-  class="btn-ghost grid place-items-center rounded-[10px]"
-  style={`width:${size}px;height:${size}px;`}
-  title="Toggle theme"
-  aria-label="Switch to light theme"
->
-  <span data-theme-icon class="inline-block">☀</span>
+<button type="button" data-theme-toggle class="btn-icon theme-toggle" title="Toggle theme" aria-label="Switch to light theme">
+  <span class="t-sun"><Icon name="sun" /></span>
+  <span class="t-moon"><Icon name="moon" /></span>
 </button>
 
 <script>
-  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const root = document.documentElement;
+  const buttons = Array.from(document.querySelectorAll<HTMLElement>("[data-theme-toggle]"));
 
-  function paint(theme: string, animate: boolean) {
-    document.documentElement.dataset.theme = theme;
-    document.querySelectorAll<HTMLElement>("[data-theme-icon]").forEach((el) => {
-      el.textContent = theme === "dark" ? "☀" : "☾";
-      if (animate && !REDUCED) {
-        el.animate(
-          [
-            { transform: "rotate(-120deg) scale(0.5)", opacity: 0 },
-            { transform: "rotate(0deg) scale(1)", opacity: 1 },
-          ],
-          { duration: 380, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" },
-        );
-      }
-    });
-    document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
-      btn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-    });
+  function paint(theme: string) {
+    root.dataset.theme = theme;
+    for (const button of buttons) button.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
   }
 
-  document.addEventListener("workspace-theme", e => paint((e as CustomEvent<string>).detail, false));
-  // Sync icon with whatever the pre-paint boot script already applied.
-  paint(document.documentElement.dataset.theme || "dark", false);
+  document.addEventListener("workspace-theme", e => paint((e as CustomEvent<string>).detail));
+  // Sync labels with whatever the pre-paint boot script already applied.
+  paint(root.dataset.theme || "dark");
 
-  document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const next = (document.documentElement.dataset.theme || "dark") === "dark" ? "light" : "dark";
-      paint(next, true);
-      if (!document.querySelector("#dash-config")) {
-        try { localStorage.setItem("pgoh-theme", next); } catch { /* optional */ }
-        return;
-      }
-      // Best-effort persistence; UI never blocks on it.
-      fetch("/api/theme", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ theme: next }),
-      }).catch(() => {});
-    });
+  for (const button of buttons) button.addEventListener("click", () => {
+    const next = (root.dataset.theme || "dark") === "dark" ? "light" : "dark";
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still || !document.startViewTransition) paint(next);
+    else {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      root.style.setProperty("--tx", left + width / 2 + "px");
+      root.style.setProperty("--ty", top + height / 2 + "px");
+      root.classList.add("theme-shift");
+      void document.startViewTransition(() => paint(next)).finished.finally(() => root.classList.remove("theme-shift"));
+    }
+    if (!document.querySelector("#dash-config")) {
+      try { localStorage.setItem("pgoh-theme", next); } catch { /* optional */ }
+      return;
+    }
+    // Best-effort persistence; UI never blocks on it.
+    fetch("/api/theme", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ theme: next }),
+    }).catch(() => {});
   });
 </script>

@@ -1,32 +1,38 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import Icon from "../components/Icon.astro";
+import Logo from "../components/Logo.astro";
+import Network from "../components/Network.astro";
 import { PLATFORMS, YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
 
-// Landing is a static marketing page — content is co-located here. Platform
-// presentation comes from the shared reference so it stays consistent with the app.
-const heroPlatforms = PLATFORMS.map((p, i) => {
-  const x = 50 + i * 100; // beam landing point in the 500-wide viewBox
-  return {
-    initial: p.initial,
-    color: p.color,
-    // Near-black brand colors (TikTok, X) vanish as beam strokes — fall back to muted.
-    beamColor: p.key === "tiktok" || p.key === "x" ? "var(--muted)" : p.color,
-    label: p.label,
-    delay: `${0.3 + i * 0.1}s`,
-    beamDelay: `${(i * 0.35).toFixed(2)}s`,
-    path: `M250,2 C250,36 ${x},20 ${x},54`,
-  };
-});
-
+// Landing is a static marketing page, so content is co-located here. Every
+// picture is built from the same parts as the app, with sample clips.
 const steps = [
-  { num: "01", title: "Connect your accounts", body: "Sign in, then choose the channels and Pages you control. Add more whenever you want." },
-  { num: "02", title: "Upload once", body: "Drop in a clip, pick your destinations and write a caption that fits each audience." },
-  { num: "03", title: "Give the green light", body: "Check visibility and timing before you publish. Track each post in your library." },
+  { title: "Connect your accounts", body: "Sign in, then choose the channels and Pages you control. Add more whenever you want.", at: "00:00" },
+  { title: "Upload once", body: "Drop in a clip, pick your destinations and write a caption that fits each audience.", at: "00:12" },
+  { title: "Give the green light", body: "Check visibility and timing before you publish. Track each post in your library.", at: "00:24" },
 ];
-
-const platformColors = ["#FF0033", "#C13584", "#6E6E7A", "#55555F", "#1877F2"];
-const destinationDots = Array.from({ length: 20 }, (_, i) => ({ color: platformColors[i % 5], op: i % 4 === 3 ? 0.45 : 1 }));
+const captions = [
+  { net: "youtube", kind: "Title", text: "He turned down $2M live on air" },
+  { net: "instagram", kind: "Caption", text: "$2M on the table and he didn’t blink." },
+  { net: "tiktok", kind: "Caption", text: "wait for his answer #podcast #fyp" },
+];
+const accounts = [
+  { net: "youtube", handle: "@clipvault", group: "Podcast clips", on: true },
+  { net: "tiktok", handle: "@w.moments", group: "Streamers", on: true },
+  { net: "instagram", handle: "@clipvault.ig", group: "Podcast clips", on: false },
+  { net: "facebook", handle: "Late Night Cuts", group: "Streamers", on: false },
+];
+const week = [
+  { day: "Thu", posts: [] }, { day: "Fri", posts: [["youtube", "5 PM"], ["tiktok", "7 PM"]] },
+  { day: "Sat", posts: [["instagram", "12 PM"]] }, { day: "Sun", posts: [["youtube", "8 PM"], ["facebook", "9 PM"]] },
+] as { day: string; posts: [string, string][] }[];
+const outcomes = [
+  { net: "instagram", handle: "@clipvault.ig", tone: "ok", icon: "check", label: "Published" },
+  { net: "youtube", handle: "@clipvault", tone: "go", icon: "refresh", label: "Processing" },
+  { net: "tiktok", handle: "@w.moments", tone: "warn", icon: "inbox", label: "Finish in TikTok" },
+] as const;
 const faqs = [
   { q: "Does signing in let you post?", a: "No. You connect social accounts separately. You can even use a different Google account for YouTube. We only send a post after you review it and choose Publish or Schedule." },
   { q: "Can I connect more than one account?", a: "Yes. Search by handle, filter by network or organize accounts into groups. Each network decides which accounts and permissions are eligible." },
@@ -34,298 +40,187 @@ const faqs = [
   { q: "When will my posts appear?", a: "Choose now or a date in your local time zone. Provider processing, approval and shared quotas can delay a post. Check the library for updates or cancel pending work." },
   { q: "Where can I see what happened?", a: "Open the library to check each result. If one post fails, you can retry that destination when it's safe. TikTok drafts need a final step in TikTok." },
 ];
-
-const ctaFloaters = [
-  { initial: "YT", color: "#FF0033", style: "top:18%; left:6%; animation-delay:0s;" },
-  { initial: "IG", color: "#C13584", style: "bottom:16%; left:13%; animation-delay:0.8s;" },
-  { initial: "TT", color: "#4A4A55", style: "top:12%; right:22%; animation-delay:1.4s;" },
-  { initial: "X", color: "#1D1D24", style: "bottom:22%; right:8%; animation-delay:0.4s;" },
-  { initial: "FB", color: "#1877F2", style: "top:34%; right:5%; animation-delay:1.1s;" },
-];
-
-const marquee = [
-  "ONE UPLOAD · YOUR CHOICE", "YOUTUBE", "INSTAGRAM", "TIKTOK", "X", "FACEBOOK",
-  "CUSTOM CAPTIONS", "PICK YOUR TIME",
-];
-
 const navLinks = [
   { href: "#how", label: "How it works" },
   { href: "#features", label: "Features" },
   { href: "#faq", label: "FAQ" },
 ];
+const words = ["he", "really", "said", "no"];
 ---
 
 <BaseLayout
   title="PleaseGodOneHit — Upload once. Bless every algorithm."
   description="Upload a clip once. Choose eligible accounts, preview each post and schedule your release across social networks."
 >
-  <!-- If JS never loads, reveal everything instead of leaving it transparent. -->
-  <noscript><style>.reveal { opacity: 1 !important; transform: none !important; }</style></noscript>
-
-  <div class="min-h-screen bg-bg text-text">
-    <!-- NAV -->
-    <nav
-      class="site-nav sticky top-0 z-50 flex items-center justify-between border-b border-line"
-      style="padding:14px clamp(18px,4vw,40px); background:var(--nav-bg); backdrop-filter:blur(14px);"
-    >
-      <a href="/" class="flex items-center gap-2.5 text-text no-underline">
-        <div class="wiggle-hover grid h-[34px] w-[34px] place-items-center rounded-[9px] bg-acc font-display text-[16px] font-black text-acc-ink" style="transform:rotate(-6deg);">🙏</div>
-        <div class="font-display text-[15px] font-bold tracking-[-0.02em]">PleaseGod<span class="text-acc">OneHit</span></div>
-      </a>
-      <div class="hidden items-center gap-7 text-sm font-medium md:flex">
-        {navLinks.map((l) => (<a href={l.href} class="nav-link" data-spy={l.href.slice(1)}>{l.label}</a>))}
+  <div class="site">
+    <nav class="site-nav">
+      <a href="/" class="site-logo" aria-label="PleaseGodOneHit home"><Logo size={32} /></a>
+      <div class="site-links">
+        {navLinks.map((l) => (<a href={l.href} data-spy={l.href.slice(1)}>{l.label}</a>))}
       </div>
-      <div class="flex items-center gap-3">
+      <div class="site-actions">
         <ThemeToggle />
-        <a href="/auth/login" class="btn-acc hidden rounded-[10px] px-5 py-[11px] text-sm no-underline sm:inline-block">Sign in</a>
-        <button
-          type="button"
-          data-menu-btn
-          class="btn-ghost grid h-[38px] w-[38px] place-items-center rounded-[10px] md:hidden"
-          aria-label="Open menu"
-          aria-expanded="false"
-          aria-controls="mobile-menu"
-        ><span data-menu-icon>☰</span></button>
+        <a href="/auth/login" class="btn site-signin">Sign in</a>
+        <button type="button" data-menu-btn class="btn-icon site-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu"><Icon name="menu" size={22} /></button>
       </div>
-
-      <!-- Mobile menu -->
-      <div id="mobile-menu" data-menu class="mmenu md:hidden">
+      <div id="mobile-menu" data-menu class="site-menu">
         {navLinks.map((l) => (<a href={l.href}>{l.label}</a>))}
-        <a href="/auth/login" class="btn-acc mt-2 rounded-[10px] px-5 py-3 text-center text-sm no-underline" style="display:block;">Sign in</a>
+        <a href="/auth/login" class="btn btn-ink">Sign in</a>
       </div>
     </nav>
 
     <!-- HERO -->
-    <header class="relative mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px) clamp(48px,7vw,72px);">
-      <div class="hero-grid"></div>
-      <div class="noise"></div>
-      <div class="pointer-events-none absolute" style="top:-120px; right:-160px; width:560px; height:560px; border-radius:50%; background:radial-gradient(circle, color-mix(in oklch, var(--vio) 22%, transparent) 0%, transparent 65%);"></div>
-      <div class="pointer-events-none absolute" style="bottom:-80px; left:-180px; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, color-mix(in oklch, var(--acc) 14%, transparent) 0%, transparent 65%);"></div>
-
-      <div class="relative grid items-center" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:clamp(32px,5vw,56px);">
-        <div class="animate-rise">
-          <div class="mb-[26px] inline-flex items-center gap-2 rounded-full font-mono text-xs text-acc" style="border:1px solid color-mix(in oklch, var(--acc) 40%, transparent); padding:6px 14px; background:color-mix(in oklch, var(--acc) 6%, transparent);">
-            <span class="pulse-dot h-[7px] w-[7px] rounded-full bg-acc"></span>
-            FOR CREATORS WHO REFUSE TO STAY SMALL
+    <header class="sky">
+      <div class="sky-stars" aria-hidden="true"></div>
+      <div class="sky-in">
+        <div class="sky-copy">
+          <h1>Upload once. Bless every algorithm.</h1>
+          <p>One clip. Your call on every post. Choose accounts on YouTube, Instagram, TikTok, X and Facebook, review each caption and pick the moment.</p>
+          <div class="sky-cta">
+            <a href="/auth/signup" class="btn btn-halo btn-big">Create account</a>
+            <a href="#how" class="btn btn-sky btn-big">See how it works</a>
           </div>
-          <h1 class="font-display font-black tracking-[-0.03em]" style="font-size:clamp(42px,5.2vw,68px); line-height:1.02; text-wrap:balance;">
-            Upload once.<br />
-            <span class="grad-text">Bless every</span><br />
-            algorithm.
-          </h1>
-          <p class="mt-6 text-[19px] leading-[1.55] text-muted" style="max-width:480px; text-wrap:pretty;">
-            One clip. <strong class="text-text">Your call on every post.</strong> Choose accounts on YouTube, Instagram, TikTok, X and Facebook. Review each caption and pick the moment.
-          </p>
-          <div class="mt-[34px] flex flex-wrap gap-3.5">
-            <a href="/auth/signup" class="btn-acc rounded-xl px-[30px] py-4 text-base no-underline">Create account</a>
-            <a href="#how" class="btn-ghost rounded-xl px-[26px] py-4 text-base font-semibold no-underline">See how it works</a>
-          </div>
-          <div class="mt-[18px] font-mono text-xs text-muted">Availability depends on provider approval and account eligibility.</div>
+          <p class="sky-note">Availability depends on provider approval and account eligibility.</p>
         </div>
 
-        <!-- Fan-out visual -->
-        <div class="relative animate-rise" style="animation-delay:0.15s;" aria-hidden="true">
-          <div class="animate-floaty rounded-[18px] border border-line bg-card p-[18px]" style="box-shadow:var(--shadow-card);">
-            <div class="grid place-items-center rounded-xl border border-line" style="aspect-ratio:16/9; background:repeating-linear-gradient(-45deg, var(--surface) 0 12px, color-mix(in oklch, var(--vio) 12%, var(--surface)) 12px 24px);">
-              <div class="animate-floaty text-6xl" style="filter:drop-shadow(0 0 32px color-mix(in oklch, var(--acc) 48%, transparent));">🎬</div>
-            </div>
-            <div class="mt-3.5 flex items-center justify-between">
-              <div>
-                <div class="text-sm font-bold">your-video.mp4</div>
-                <div class="mt-[3px] font-mono text-[11px] text-muted">ONE UPLOAD</div>
-              </div>
-              <div class="font-mono text-xs font-bold text-acc">PRIVATE DRAFT</div>
-            </div>
+        <div class="altar" aria-hidden="true">
+          <div class="rays"></div>
+          <div class="choir">
+            {PLATFORMS.map((p, i) => (<span class="choir-phone" style={`--k:${i - 2}`}><i></i><Network name={p.key} size={30} /></span>))}
           </div>
-
-          <!-- Animated beams: one video card fanning out to every platform -->
-          <svg class="block w-full" height="56" viewBox="0 0 500 56" preserveAspectRatio="none" fill="none" aria-hidden="true">
-            {heroPlatforms.map((p) => (
-              <>
-                <path class="beam" d={p.path} stroke={p.beamColor} stroke-opacity="0.55" stroke-width="1.5" />
-                <circle class="beam-dot" r="2.6" fill={p.beamColor}>
-                  <animateMotion dur="1.8s" begin={p.beamDelay} repeatCount="indefinite" path={p.path} />
-                </circle>
-              </>
-            ))}
-          </svg>
-
-          <div class="grid grid-cols-5 gap-2.5">
-            {heroPlatforms.map((p) => (
-              <div class="lift animate-rise rounded-xl border border-line bg-card px-2 py-3 text-center" style={`animation-delay:${p.delay};`}>
-                <div class="mx-auto grid h-[30px] w-[30px] place-items-center rounded-lg text-[13px] font-extrabold text-white" style={`background:${p.color};`}>{p.initial}</div>
-                <div class="mt-2 hidden text-[11px] font-semibold text-muted sm:block">{p.label}</div>
-              </div>
-            ))}
+          <div class="relic">
+            <span class="relic-halo back"></span>
+            <div class="relic-clip">
+              <svg viewBox="0 0 270 480" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <linearGradient id="room" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a" /><stop offset="1" stop-color="#c22f5e" /></linearGradient>
+                  <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27356f" /><stop offset="1" stop-color="#1b2450" /></linearGradient>
+                </defs>
+                <rect width="270" height="480" fill="url(#room)" />
+                <circle cx="222" cy="92" r="74" fill="#ffc27a" opacity=".55" />
+                <path d="M0 330h270v150H0z" fill="#7c1d4c" opacity=".45" />
+                <!-- guest -->
+                <path d="M30 480c2-92 34-138 104-138s104 46 106 138z" fill="url(#shirt)" />
+                <path d="M110 300h50v48c0 16-50 16-50 0z" fill="#b8693f" />
+                <path d="M88 214c0-46 20-68 48-68s48 22 48 68c0 52-22 96-48 96s-48-44-48-96z" fill="#d98a58" />
+                <path d="M150 148c22 8 34 30 34 66 0 52-22 96-48 96 24-22 34-60 32-98-1-28-6-48-18-64z" fill="#b8693f" opacity=".6" />
+                <path d="M84 214c-8-54 18-84 56-84 36 0 58 26 48 82-6-20-14-32-24-38-22 8-50 6-66-2-8 10-12 24-14 42z" fill="#2a1720" />
+                <path d="M108 222c6-6 16-6 21 0M145 222c6-6 16-6 21 0" stroke="#2a1720" stroke-width="5" stroke-linecap="round" fill="none" />
+                <path d="M118 270c12 8 26 8 37-2" stroke="#6d2c22" stroke-width="5" stroke-linecap="round" fill="none" />
+                <path d="M134 232c-3 12-6 18-2 21" stroke="#b8693f" stroke-width="4" stroke-linecap="round" fill="none" />
+                <!-- microphone -->
+                <path d="M270 414 196 336" stroke="#15161a" stroke-width="10" stroke-linecap="round" />
+                <rect x="158" y="288" width="42" height="66" rx="21" transform="rotate(-44 179 321)" fill="#22242b" />
+                <path d="M163 300l22 23M172 292l22 23" stroke="#4a4e5c" stroke-width="3" stroke-linecap="round" />
+              </svg>
+              <p class="relic-words">{words.map((w, i) => (<span style={`--w:${i}`}>{w}</span>))}</p>
+              <span class="relic-track"><i></i></span>
+            </div>
+            <span class="relic-halo front"></span>
           </div>
         </div>
       </div>
+      <svg class="clouds" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
+        <path class="cloud-3" d="M0 150c60-46 132-40 176-6 34-52 126-60 172-8 40-30 104-26 132 12 62-54 166-50 212 2 44-36 118-34 152 8 50-60 170-66 226-6 44-34 112-30 144 6 52-36 160-34 226 4v98H0z" />
+        <path class="cloud-2" d="M0 196c70-50 150-44 196-8 50-46 140-44 180 6 58-42 150-36 190 8 56-52 164-48 210 4 52-40 138-36 176 6 60-50 158-46 202 4 46-34 196-40 286-8v52H0z" />
+        <path class="cloud-1" d="M0 226c84-34 170-30 226 0 60-34 160-32 214 2 70-34 170-30 222 2 66-36 172-32 226 0 62-32 160-30 214 2 80-34 230-34 338-4v34H0z" />
+      </svg>
     </header>
 
-    <!-- MARQUEE -->
-    <div class="marquee-row overflow-hidden border-y border-line bg-surface py-3.5" aria-hidden="true">
-      <div class="animate-marquee flex w-max gap-12 whitespace-nowrap font-mono text-[13px] text-muted">
-        {Array.from({ length: 2 }).map(() => (
-          <div class="flex gap-12">
-            {marquee.map((m) => (<><span>{m}</span><span class="text-acc" style="opacity:0.6;">◆</span></>))}
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <!-- HOW IT WORKS -->
-    <section id="how" class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
-      <div class="reveal mb-3.5 font-mono text-xs text-vio">HOW IT WORKS</div>
-      <h2 class="reveal font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); max-width:640px; text-wrap:balance; --i:1;">From camera roll to your next post.</h2>
-      <div class="mt-12 grid gap-5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));">
-        {steps.map((s, i) => (
-          <div class="lift spot reveal relative rounded-2xl border border-line bg-card p-[30px]" style={`--i:${i + 1};`}>
-            <div class="font-display text-[44px] font-black text-acc" style="opacity:0.9;">{s.num}</div>
-            <h3 class="mt-4 font-display text-lg font-bold tracking-[-0.01em]">{s.title}</h3>
-            <p class="mt-2.5 text-[15px] leading-[1.6] text-muted" style="text-wrap:pretty;">{s.body}</p>
-            {i < steps.length - 1 && (
-              <div class="absolute top-1/2 z-10 hidden -translate-y-1/2 font-mono text-lg text-muted lg:block" style="right:-17px;" aria-hidden="true">→</div>
-            )}
-          </div>
-        ))}
+    <!-- HOW -->
+    <section id="how" class="wrap how">
+      <h2>From camera roll to your next post.</h2>
+      <div class="timeline">
+        <span class="playhead" aria-hidden="true"></span>
+        <div class="ruler" aria-hidden="true">{steps.map((s) => (<span>{s.at}</span>))}</div>
+        <ol class="tracks">
+          {steps.map((s, i) => (
+            <li style={`--i:${i}`}>
+              <div class:list={["segment", "b" + i]} aria-hidden="true">
+                {i === 0 && PLATFORMS.map((p) => (<Network name={p.key} size={34} />))}
+                {i === 1 && (<><span class="mini-clip"></span><span class="wave"></span></>)}
+                {i === 2 && (<><Icon name="check" size={26} /><b>Publish</b></>)}
+              </div>
+              <h3>{s.title}</h3>
+              <p>{s.body}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
 
     <!-- FEATURES -->
-    <section id="features" class="border-y border-line bg-surface">
-      <div class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
-        <div class="reveal mb-3.5 font-mono text-xs text-vio">THE ARSENAL</div>
-        <h2 class="reveal font-display font-bold tracking-[-0.02em]" style="font-size:clamp(28px,3.4vw,44px); max-width:680px; text-wrap:balance; --i:1;">One place to plan your next drop.</h2>
-        <div class="mt-12 grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));">
-
-          <!-- Destination picker -->
-          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
-            <div class="flex h-[170px] flex-col items-center justify-center gap-[11px] overflow-hidden rounded-xl border border-line bg-card">
-              <div class="grid h-[44px] w-[72px] place-items-center rounded-[9px] border border-line bg-surface">
-                <div class="grid h-5 w-5 place-items-center rounded-full bg-acc text-[8px] text-acc-ink">▶</div>
-              </div>
-              <div class="font-mono text-[10px] text-acc">↓ CHOOSE ACCOUNTS</div>
-              <div class="grid gap-1.5" style="grid-template-columns:repeat(10, 10px);">
-                {destinationDots.map((d) => (<div class="h-2.5 w-2.5 rounded-[3px]" style={`background:${d.color}; opacity:${d.op};`}></div>))}
+    <section id="features" class="features">
+      <div class="wrap">
+        <h2>One place to plan your next drop.</h2>
+        <div class="bento">
+          <article class="tile tall">
+            <div class="tile-art captions" aria-hidden="true">
+              <span class="cap-clip"></span>
+              <div class="cap-list">
+                {captions.map((c, i) => (<div class="cap" style={`--i:${i}`}><Network name={c.net} size={26} /><div><small>{c.kind}</small><p>{c.text}</p></div></div>))}
               </div>
             </div>
-            <div class="text-center font-mono text-[11px] tracking-[0.1em] text-muted">DESTINATION PICKER</div>
-          </div>
-
-          <!-- Video preview -->
-          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:1;">
-            <div class="flex h-[170px] items-center justify-center overflow-hidden rounded-xl border border-line bg-card">
-              <div class="flex items-end gap-3">
-                <div class="flex w-[46px] items-end justify-center rounded-[9px] pb-1.5 font-mono text-[8.5px]" style="height:82px; border:1.5px solid var(--vio); background:color-mix(in oklch, var(--vio) 10%, transparent); color:var(--vio);">9:16</div>
-                <div class="flex items-end justify-center rounded-[9px] pb-1.5 font-mono text-[8.5px] text-acc" style="width:58px; height:58px; border:1.5px solid var(--acc); background:color-mix(in oklch, var(--acc) 10%, transparent);">1:1</div>
-                <div class="flex items-end justify-center rounded-[9px] pb-1.5 font-mono text-[8.5px] text-muted" style="width:96px; height:54px; border:1.5px solid var(--muted);">16:9</div>
-              </div>
-            </div>
-            <div class="text-center font-mono text-[11px] tracking-[0.1em] text-muted">VIDEO PREVIEW</div>
-          </div>
-
-          <!-- Scheduling -->
-          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:2;">
-            <div class="flex h-[170px] flex-col justify-center gap-[11px] overflow-hidden rounded-xl border border-line bg-card px-4">
-              {[{ i: "YT", c: "#FF0033", l: "52%", t: "5PM" }, { i: "IG", c: "#C13584", l: "64%", t: "7PM" }, { i: "TT", c: "#55555F", l: "76%", t: "9PM" }].map((r) => (
-                <div class="flex w-full items-center gap-2">
-                  <div class="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-md text-[8px] font-extrabold text-white" style={`background:${r.c};`}>{r.i}</div>
-                  <div class="relative h-6 flex-1 rounded-[7px] border border-line bg-surface">
-                    <div class="absolute grid place-items-center rounded-[5px] bg-acc px-[7px] font-mono text-[8.5px] font-semibold text-acc-ink" style={`left:${r.l}; top:3px; bottom:3px;`}>{r.t}</div>
-                  </div>
+            <h3>One clip, written for each feed</h3>
+            <p>Give every destination its own title, caption, visibility and disclosures. See roughly where each app covers your clip before it goes out.</p>
+          </article>
+          <article class="tile">
+            <div class="tile-art people" aria-hidden="true">
+              {accounts.map((a) => (
+                <div class:list={["dest", a.on && "on"]} data-demo>
+                  <div class="who"><span class="avatar"><span class="avatar-face">{a.handle.replace("@", "").slice(0, 1)}</span><Network name={a.net} size={18} /></span><div class="who-text"><strong>{a.handle}</strong><p class="hint">{a.group}</p></div></div>
+                  <span class="tick"><Icon name="check" size={14} /></span>
                 </div>
               ))}
             </div>
-            <div class="text-center font-mono text-[11px] tracking-[0.1em] text-muted">SCHEDULED POSTS</div>
-          </div>
-
-          <!-- Captions -->
-          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]">
-            <div class="flex h-[170px] flex-col justify-center gap-[9px] overflow-hidden rounded-xl border border-line bg-card px-4">
-              <div class="self-start rounded-[10px_10px_10px_3px] border border-line bg-surface px-[11px] py-[7px] text-[11px] text-muted" style="max-width:85%;">my new video is live!!</div>
-              <div class="self-end rounded-[10px_10px_3px_10px] px-[11px] py-[7px] text-[11px] text-text" style="max-width:90%; background:color-mix(in oklch, var(--vio) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--vio) 40%, transparent);">Behind the scenes of my first live show 🎥</div>
-              <div class="flex flex-wrap justify-end gap-1.5">
-                {["#fyp", "#storytime", "#day31"].map((h) => (<span class="rounded-full px-2 py-[3px] font-mono text-[9px] text-acc" style="border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">{h}</span>))}
-              </div>
+            <h3>Every account you run, in one list</h3>
+            <p>Search by handle, filter by network and keep campaigns apart with groups.</p>
+          </article>
+          <article class="tile">
+            <div class="tile-art week" aria-hidden="true">
+              {week.map((d, i) => (<div class:list={["wk", i === 1 && "today"]}><b>{d.day}</b>{d.posts.map(([net, time]) => (<span class="wk-post"><Network name={net} size={18} />{time}</span>))}</div>))}
             </div>
-            <div class="text-center font-mono text-[11px] tracking-[0.1em] text-muted">CUSTOM CAPTIONS</div>
-          </div>
-
-          <!-- Publishing timeline -->
-          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:1;">
-            <div class="flex h-[170px] items-center justify-center gap-3 overflow-hidden rounded-xl border border-line bg-card">
-              {["Scheduled", "Processing", "Published"].map((label, i) => (
-                <div class="flex flex-col items-center gap-2">
-                  <span class:list={["rounded-full border border-line bg-surface px-3 py-2 text-sm", i === 2 ? "text-ok" : "text-vio"]}>{["◷","⋯","✓"][i]}</span>
-                  <span class="font-mono text-[10px] text-muted">{label}</span>
-                </div>
-              ))}
+            <h3>Drop when your audience is up</h3>
+            <p>Post now or schedule in your own time zone. Set a campaign deadline and late posts stay home.</p>
+          </article>
+          <article class="tile">
+            <div class="tile-art outcomes" aria-hidden="true">
+              {outcomes.map((o) => (<div class="outcome"><Network name={o.net} size={30} /><b>{o.handle}</b><span class:list={["status", "t-" + o.tone, o.icon === "refresh" && "spin"]}><Icon name={o.icon} size={14} />{o.label}</span></div>))}
             </div>
-            <div class="text-center font-mono text-[11px] tracking-[0.1em] text-muted">POST STATUS</div>
-          </div>
-
-          <!-- Account squads -->
-          <div class="lift spot reveal flex flex-col gap-3.5 rounded-2xl border border-line bg-bg p-[18px]" style="--i:2;">
-            <div class="flex h-[170px] flex-col justify-center gap-[9px] overflow-hidden rounded-xl border border-line bg-card px-4">
-              {[{ n: "Main", c: "var(--muted)", cols: ["#FF0033", "#C13584", "#1877F2"], hl: false }, { n: "Podcast", c: "var(--acc)", cols: ["#55555F", "#FF0033", "#C13584"], hl: true }, { n: "Clients", c: "var(--muted)", cols: ["#1877F2", "#55555F"], hl: false }].map((g) => (
-                <div class="flex items-center justify-between rounded-[10px] bg-surface px-3 py-[9px]" style={g.hl ? "border:1px solid color-mix(in oklch, var(--acc) 50%, var(--line));" : "border:1px solid var(--line);"}>
-                  <div class="flex items-center gap-2">
-                    <div class="flex">
-                      {g.cols.map((c, i) => (<div class="h-4 w-4 rounded-full" style={`background:${c}; border:2px solid var(--card); ${i > 0 ? "margin-left:-6px;" : ""}`}></div>))}
-                    </div>
-                    <span class="text-xs font-bold">{g.n}</span>
-                  </div>
-                  <span class="text-xs" style={`color:${g.c};`}>{g.hl ? "✓" : ""}</span>
-                </div>
-              ))}
-            </div>
-            <div class="text-center font-mono text-[11px] tracking-[0.1em] text-muted">ACCOUNT GROUPS</div>
-          </div>
-
+            <h3>Know what actually landed</h3>
+            <p>Each post gets its own status, confirmed by the network. Retry one without touching the rest.</p>
+          </article>
         </div>
       </div>
     </section>
 
     <!-- FAQ -->
-    <section id="faq" class="border-t border-line bg-surface">
-      <div class="mx-auto max-w-[840px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
-        <div class="reveal mb-3.5 text-center font-mono text-xs text-vio">FAQ</div>
-        <h2 class="reveal text-center font-display font-bold tracking-[-0.02em]" style="font-size:clamp(26px,3vw,38px); --i:1;">Before you hit publish.</h2>
-        <div class="mt-10 flex flex-col gap-3">
-          {faqs.map((f, i) => (
-            <details class="faq reveal" style={`--i:${i};`}>
-              <summary>{f.q}</summary>
-              <div class="faq-body">{f.a}</div>
-            </details>
-          ))}
-        </div>
+    <section id="faq" class="wrap faqs">
+      <h2>Before you hit publish.</h2>
+      <div>
+        {faqs.map((f) => (<details class="faq"><summary>{f.q}<Icon name="plus" size={20} /></summary><div class="faq-body"><p>{f.a}</p></div></details>))}
       </div>
     </section>
 
     <!-- FINAL CTA -->
-    <section class="mx-auto max-w-[1240px]" style="padding:clamp(56px,9vw,96px) clamp(20px,4.5vw,40px);">
-      <div class="reveal relative overflow-hidden rounded-3xl border border-line text-center" style="background:linear-gradient(135deg, color-mix(in oklch, var(--vio) 24%, var(--card)), var(--card) 60%); padding:clamp(44px,7vw,72px) clamp(24px,5vw,40px);">
-        <div class="noise"></div>
-        <div class="pointer-events-none absolute inset-0" style="background:radial-gradient(circle at 80% 20%, color-mix(in oklch, var(--acc) 10%, transparent), transparent 55%);"></div>
-        {ctaFloaters.map((f) => (
-          <div class="animate-floaty pointer-events-none absolute hidden place-items-center rounded-xl text-[11px] font-extrabold text-white sm:grid" style={`width:34px; height:34px; background:${f.color}; opacity:0.55; ${f.style}`} aria-hidden="true">{f.initial}</div>
-        ))}
-        <h2 class="relative font-display font-black tracking-[-0.02em]" style="font-size:clamp(30px,4vw,52px); text-wrap:balance;">Your one hit is out there.</h2>
-        <p class="relative mt-4 text-lg text-muted">You made the clip. Pick where it lands.</p>
-        <a href="/auth/signup" class="btn-acc relative mt-8 inline-block rounded-xl px-9 py-[17px] text-[17px] no-underline">Create your account 🙏</a>
-        <div class="relative mt-4 font-mono text-[11px] text-muted">You approve every post.</div>
+    <section class="sky last">
+      <div class="sky-stars" aria-hidden="true"></div>
+      <div class="last-in">
+        <span class="last-halo" aria-hidden="true"></span>
+        <h2>Your one hit is out there.</h2>
+        <p>You made the clip. Pick where it lands. You approve every post.</p>
+        <a href="/auth/signup" class="btn btn-halo btn-big">Create your account</a>
       </div>
     </section>
 
-    <!-- FOOTER -->
-    <footer class="flex flex-wrap items-center justify-between gap-3.5 border-t border-line text-[13px] text-muted" style="padding:28px clamp(18px,4vw,40px);">
-      <div class="font-display text-[13px] font-bold text-text">PleaseGod<span class="text-acc">OneHit</span></div>
-      <div class="font-mono text-xs">© 2026 · Built for the ones still grinding</div>
-      <div class="flex gap-5">
-        <a href="#how" class="nav-link">How</a>
-        <a href="/privacy" class="nav-link">Privacy</a>
-        <a href="#faq" class="nav-link">FAQ</a>
-        <a href="/dashboard" class="nav-link">Dashboard</a>
+    <footer class="foot">
+      <Logo size={26} />
+      <p>© 2026 · Built for the ones still grinding</p>
+      <div>
+        <a href="#how">How</a>
+        <a href="/privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+        <a href="/dashboard">Dashboard</a>
       </div>
     </footer>
   </div>
