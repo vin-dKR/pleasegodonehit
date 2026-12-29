@@ -1,5 +1,5 @@
 import { CAST } from "./brand";
-import { bringToLife, canMove, crewNode, isNapping, setNap } from "./brand/motion";
+import { bringToLife, crewNode, isNapping, setNap } from "./brand/motion";
 import type { IconName } from "./icons";
 import { all, append, el, icon } from "./workspace";
 
@@ -80,8 +80,8 @@ function highlight(index: number) {
 function renderPalette(): void {
   const q = paletteInput.value.trim().toLowerCase();
   const more = extras();
-  const crew: PaletteItem[] = canMove() ? [{ label: isNapping() ? "Wake the crew" : "Let the crew nap", icon: isNapping() ? "eye" : "nap", run: () => setNap(!isNapping()) }] : [];
-  const pool = [...screens, ...more.filter(x => !x.group), ...chores, ...crew, ...more.filter(x => x.group)];
+  const crew: PaletteItem = { label: isNapping() ? "Wake the crew" : "Let the crew nap", icon: isNapping() ? "eye" : "nap", run: () => setNap(!isNapping()) };
+  const pool = [...screens, ...more.filter(x => !x.group), ...chores, crew, ...more.filter(x => x.group)];
   // Clips only join in once you type, so the resting list stays short.
   paletteItems = (q ? pool.filter(it => it.label.toLowerCase().includes(q)) : pool.filter(it => it.group !== "Clips")).slice(0, 40);
   paletteList.replaceChildren();

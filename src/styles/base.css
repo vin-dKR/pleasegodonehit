@@ -337,10 +337,10 @@
   .toast-wrap { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
 
-/* Honor reduced motion everywhere. */
+/* Honor reduced motion everywhere, until the visitor asks for motion. */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
+  :root:not([data-moves]) { scroll-behavior: auto; }
+  :root:not([data-moves]) *, :root:not([data-moves]) *::before, :root:not([data-moves]) *::after {
     animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important;
   }
 }

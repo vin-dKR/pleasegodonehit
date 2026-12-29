@@ -10,26 +10,39 @@ import type { MascotName } from "./mascots";
 import { CanvasPen } from "./pen";
 
 // ── Who may move ───────────────────────────────────────────────────────────
-const NAP = "pgoh-crew-nap";
+// A saved choice wins. Without one, a device that asks for less motion gets a
+// sleeping crew and a button to wake it. BaseLayout makes the same decision
+// before the first paint.
+const NAP = "pgoh-crew-nap", root = document.documentElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let napping = false;
-try { napping = localStorage.getItem(NAP) === "1"; } catch { /* storage is optional */ }
-/** False for visitors who prefer reduced motion. They get stills. */
-export const canMove = () => !reduced.matches;
-reduced.addEventListener("change", () => wake());
+const choice = () => { try { return localStorage.getItem(NAP); } catch { return null; } };
+let napping = choice() ? choice() === "1" : reduced.matches;
 export const isNapping = () => napping;
-export function setNap(on: boolean) {
+function settle(on: boolean) {
   napping = on;
-  try { localStorage.setItem(NAP, on ? "1" : "0"); } catch { /* optional */ }
+  root.toggleAttribute("data-moves", !on);
   document.dispatchEvent(new CustomEvent("crew-nap", { detail: on }));
   wake();
 }
+export function setNap(on: boolean) {
+  try { localStorage.setItem(NAP, on ? "1" : "0"); } catch { /* optional */ }
+  root.removeAttribute("data-dozy");
+  settle(on);
+  // Everyone on screen is glad to be up.
+  let i = 0;
+  if (!on) for (const actor of crew.values()) if (actor.visible && !actor.sleepy) window.setTimeout(() => { if (!actor.busy) void actor.play("cheer"); }, 160 + 110 * i++);
+}
+reduced.addEventListener("change", () => {
+  if (choice()) return;
+  root.toggleAttribute("data-dozy", reduced.matches);
+  settle(reduced.matches);
+});
 
 // ── Pointer and attention ──────────────────────────────────────────────────
 const pointer = { x: 0, y: 0, seen: false };
 let lastInput = performance.now();
 const AWAY = 25000; // Everyone dozes off when nobody is around.
-const tired = () => napping || reduced.matches || performance.now() - lastInput > AWAY;
+const tired = () => napping || performance.now() - lastInput > AWAY;
 // dragover keeps the eyes on a file while the browser holds back pointer events.
 for (const type of ["pointermove", "pointerdown", "dragover", "scroll", "keydown", "touchstart"] as const) addEventListener(type, e => {
   lastInput = performance.now();
@@ -147,6 +160,7 @@ export class Actor {
     this.measure();
     sight.observe(host);
     crew.set(host, this);
+    if (napping) this.lid.x = 1; // Already asleep on the first frame.
     this.blinkAt = 1 + Math.random() * 3;
     this.fidgetAt = 3 + Math.random() * 4;
   }
@@ -186,7 +200,7 @@ export class Actor {
 
   /** Runs a move. Resolves when it ends or something else takes over. */
   play(move: Move | Clip): Promise<void> {
-    if (napping || reduced.matches) return Promise.resolve();
+    if (napping) return Promise.resolve();
     const clip = typeof move === "string" ? MOVES[move](this.name) : move;
     // Keep whatever offset the last move left and let it melt away.
     for (const key of POSE_KEYS) {
@@ -212,7 +226,7 @@ export class Actor {
     const from = { x: this.at.x, y: this.at.y }, stops = [from, ...via, to];
     this.trip?.done();
     this.trip = undefined;
-    if (napping || reduced.matches) { this.put(to.x, to.y); return Promise.resolve(); }
+    if (napping) { this.put(to.x, to.y); return Promise.resolve(); }
     wake();
     return new Promise(done => {
       this.trip = { time, at: 0, ease, done, place: u => {
@@ -476,9 +490,13 @@ const sight = new IntersectionObserver(entries => {
   }
   wake();
 }, { rootMargin: "160px" });
-let running = 0, last = 0, slow = 0;
+// Exactly one frame is ever queued. A wake() from inside a frame only asks for
+// the next one, because queueing it there as well would double the work each time.
+let running = 0, last = 0, slow = 0, inside = false, asked = false;
 function frame(now: number) {
   running = 0;
+  inside = true;
+  asked = false;
   const dt = Math.min(0.034, Math.max(0.001, (now - last) / 1000));
   // Dropping frames looks worse than a rougher blur, so trade one for the other.
   slow = now - last > 24 ? slow + 1 : Math.max(0, slow - 0.25);
@@ -500,19 +518,21 @@ function frame(now: number) {
       actor.canvas.remove();
     }
   }
-  if (again && !document.hidden) running = requestAnimationFrame(frame);
+  inside = false;
+  if ((again || asked) && !document.hidden) running = requestAnimationFrame(frame);
 }
 new MutationObserver(() => { for (const actor of crew.values()) actor.recolor(); wake(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 export function wake() {
-  if (running || document.hidden) return;
+  asked = true;
+  if (inside || running || document.hidden) return;
   last = performance.now();
   running = requestAnimationFrame(frame);
 }
 document.addEventListener("visibilitychange", wake);
 
-/** Brings a still to life, or returns nothing when motion is off. */
+/** Brings a still to life, or returns nothing when the browser cannot draw. */
 export function bringToLife(host: HTMLElement | null, { below, poke = true }: { below?: number; poke?: boolean } = {}): Actor | undefined {
-  if (!host || !canMove()) return;
+  if (!host) return;
   const known = crew.get(host);
   if (known) return known;
   if (!spareCtx[0] || !spareCtx[1]) return; // No canvas here, so the still stays.
@@ -537,6 +557,18 @@ export function whenSeen(host: HTMLElement | null, run?: (actor: Actor) => void)
     const actor = bringToLife(host);
     if (actor) run?.(actor);
   }, 0.01);
+}
+/** Waits off stage and makes an entrance once its scene is on screen. A sleeping
+ * character is simply there, and never vanishes just to come back. */
+export function enter(actor: Actor, scene: Element | null, away: Point, run: () => void, amount = 0.35) {
+  let due = true;
+  const wait = () => { if (due) actor.put(napping ? 0 : away.x, napping ? 0 : away.y); };
+  wait();
+  document.addEventListener("crew-nap", wait);
+  onArrival(scene, () => {
+    due = false;
+    if (!napping) run();
+  }, amount);
 }
 /** Runs once when an element is first properly on screen. */
 export function onArrival(target: Element | null, run: () => void, amount = 0.35) {

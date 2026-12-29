@@ -1,7 +1,7 @@
 // Public page chrome: solid nav after scrolling, mobile menu, section spy, and
 // the crew that lives on every page. Everything here is progressive enhancement.
 import { hop, line, smooth } from "./brand/clips";
-import { bringToLife, canMove, onArrival } from "./brand/motion";
+import { bringToLife, enter, isNapping } from "./brand/motion";
 import { ripple, spinLogo } from "./brand/reel";
 
 const nav = document.querySelector<HTMLElement>(".site-nav");
@@ -38,8 +38,7 @@ if (mark && dove) {
     dove.faceTo(1);
     ripple(letters, 0.84, 9);
   };
-  dove.put(-9999, 0);
-  onArrival(mark, async () => {
+  enter(dove, mark, { x: -9999, y: 0 }, async () => {
     const away = dove.host.getBoundingClientRect().left + dove.size * 1.4, s = dove.size;
     dove.put(-away, -s * 1.5);
     dove.faceTo(-1, true);
@@ -48,7 +47,7 @@ if (mark && dove) {
   }, 0.5);
   // Poke it and it takes a lap.
   dove.host.addEventListener("click", async () => {
-    if (dove.busy) return;
+    if (dove.busy || isNapping()) return;
     const s = dove.size;
     await dove.fly([{ x: -s * 0.9, y: -s * 0.9 }, { x: -s * 0.2, y: -s * 1.7 }, { x: s * 0.5, y: -s * 0.9 }, { x: 0, y: 0 }], 1.5, smooth);
     land();
@@ -56,7 +55,7 @@ if (mark && dove) {
 }
 // Dove misses the landing on the not-found page. Hope waits on setup.
 const solo = document.querySelector<HTMLElement>(".solo-card > .crew"), waiting = bringToLife(solo);
-if (waiting && solo?.hasAttribute("data-enters")) {
+if (waiting && solo?.hasAttribute("data-enters") && !isNapping()) {
   const s = waiting.size, away = solo.getBoundingClientRect().left + s * 1.5;
   waiting.fidgets = ["dizzy", "look", "oops"];
   waiting.put(-away, -s * 1.2);
@@ -70,7 +69,7 @@ if (waiting && solo?.hasAttribute("data-enters")) {
 }
 // The logo gives one more turn when the bar changes into its solid form.
 let turned = 0;
-if (nav && canMove()) new MutationObserver(() => {
+if (nav) new MutationObserver(() => {
   if (performance.now() - turned < 9000 || performance.now() < 3000) return;
   turned = performance.now();
   spinLogo();

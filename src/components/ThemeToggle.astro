@@ -9,6 +9,7 @@ import Icon from "./Icon.astro";
 </button>
 
 <script>
+  import { calm } from "../scripts/calm";
   const root = document.documentElement;
   const buttons = Array.from(document.querySelectorAll<HTMLElement>("[data-theme-toggle]"));
 
@@ -23,8 +24,7 @@ import Icon from "./Icon.astro";
 
   for (const button of buttons) button.addEventListener("click", () => {
     const next = (root.dataset.theme || "dark") === "dark" ? "light" : "dark";
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still || !document.startViewTransition) paint(next);
+    if (calm() || !document.startViewTransition) paint(next);
     else {
       const { left, top, width, height } = button.getBoundingClientRect();
       root.style.setProperty("--tx", left + width / 2 + "px");

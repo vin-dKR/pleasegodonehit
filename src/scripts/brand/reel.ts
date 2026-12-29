@@ -3,7 +3,7 @@
 import { CAST } from ".";
 import { line, quadIn, quadOut, sample, swift, type Clip } from "./clips";
 import { FIELD, MASCOTS, mascotSvg, TILE, type MascotName } from "./mascots";
-import { canMove, isNapping } from "./motion";
+import { isNapping } from "./motion";
 
 const strip = [CAST.logo, ...(Object.keys(MASCOTS) as MascotName[]).filter(name => name !== CAST.logo)];
 const COUNT = strip.length, SAMPLES = 14;
@@ -23,7 +23,7 @@ const spinning = new WeakSet<Element>();
 
 /** Hops letters one after another, starting nearest to a point (0 to 1 across). */
 export function ripple(letters: Element | null, from = 0, height = 7) {
-  if (!letters || !canMove()) return;
+  if (!letters || isNapping()) return;
   const all = Array.from(letters.querySelectorAll("path")), box = letters.getBoundingClientRect();
   for (const letter of all) {
     const at = letter.getBoundingClientRect(), far = Math.abs((at.left + at.width / 2 - box.left) / box.width - from);
@@ -33,7 +33,7 @@ export function ripple(letters: Element | null, from = 0, height = 7) {
 
 async function spin(logo: HTMLElement, turns: number) {
   const tile = logo.querySelector<HTMLElement>("[data-reel]")!;
-  if (spinning.has(tile) || !canMove() || isNapping() || !tile.clientWidth) return;
+  if (spinning.has(tile) || isNapping() || !tile.clientWidth) return;
   spinning.add(tile);
   try {
     const images = await (faces ??= Promise.all(strip.map(name => picture(mascotSvg(name)))));
@@ -100,11 +100,10 @@ async function spin(logo: HTMLElement, turns: number) {
 const logos = Array.from(document.querySelectorAll<HTMLElement>(".logo:has([data-reel])"));
 /** Spins every visible logo once. */
 export const spinLogo = (turns = 1) => { for (const logo of logos) void spin(logo, turns); };
-if (canMove()) {
-  for (const logo of logos) {
-    const link = logo.closest("a, button") ?? logo;
-    link.addEventListener("pointerenter", e => { if ((e as PointerEvent).pointerType === "mouse") void spin(logo, 1); });
-    link.addEventListener("focus", () => { if (link.matches(":focus-visible")) void spin(logo, 1); });
-  }
-  window.setTimeout(() => spinLogo(2), 350);
+for (const logo of logos) {
+  const link = logo.closest("a, button") ?? logo;
+  link.addEventListener("pointerenter", e => { if ((e as PointerEvent).pointerType === "mouse") void spin(logo, 1); });
+  link.addEventListener("focus", () => { if (link.matches(":focus-visible")) void spin(logo, 1); });
 }
+window.setTimeout(() => spinLogo(2), 350);
+document.addEventListener("crew-nap", () => spinLogo(2)); // Does nothing while asleep.

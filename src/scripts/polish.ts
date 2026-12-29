@@ -123,34 +123,44 @@ export const oops = () => { window.setTimeout(() => void host?.play("oops"), 120
 
 // Snip walks along the bar and stops when the upload does.
 const track = document.querySelector<HTMLElement>(".ride")!;
-let walked = 0, walker: Actor | undefined;
+let walked = 0, walker: Actor | undefined, place = () => {};
 export function walk(done: number) {
   walked = done;
-  if (walker || track.clientWidth === 0) return;
+  if (walker || track.clientWidth === 0) return place();
   walker = bringToLife(track.querySelector<HTMLElement>(".crew"), { poke: false });
   if (!walker) {
-    // Without motion the still simply sits at the right point on the bar.
+    // No canvas: the still simply sits at the right point on the bar.
     track.style.setProperty("--step", String(done));
     return;
   }
   const snip = walker;
+  const goal = () => walked * Math.max(0, track.clientWidth - snip.size);
   let phase = 0;
   snip.fidgets = [];
   snip.gaze = () => { const box = track.getBoundingClientRect(); return { x: box.right + 200, y: box.bottom - snip.size / 2 }; };
-  snip.drive = dt => {
-    const goal = walked * Math.max(0, track.clientWidth - snip.size), gap = goal - snip.at.x;
-    if (gap < -4) snip.put(goal, 0); // A new upload starts over.
+  const step = (dt: number) => {
+    const gap = goal() - snip.at.x;
+    if (gap < -4) snip.put(goal(), 0); // A new upload starts over.
     const speed = Math.max(0, Math.min(snip.size * 3.4, gap * 2.6)), pace = Math.min(1, speed / (snip.size * 0.5));
     snip.at.x += speed * dt;
     snip.at.vx = speed;
     phase += speed * dt / (snip.size * 0.17);
     snip.hold = { legL: Math.sin(phase) * 15 * pace, legR: Math.sin(phase) * -15 * pace, y: -Math.abs(Math.cos(phase)) * 6 * pace, squash: Math.cos(phase * 2) * 0.05 * pace, open: 3 * pace };
   };
+  // Asleep, Snip is simply moved along with the bar.
+  place = () => {
+    snip.drive = isNapping() ? undefined : step;
+    if (!isNapping()) return;
+    snip.hold = {};
+    snip.put(goal(), 0);
+  };
+  place();
+  document.addEventListener("crew-nap", place);
 }
 
 // ── Dove carries the clip away once the server accepts a drop ──────────────
 export async function celebrate(clip?: Promise<string | null>) {
-  if (calm() || isNapping()) return;
+  if (isNapping()) return;
   spinLogo();
   const url = await Promise.race([clip, new Promise<null>(done => setTimeout(() => done(null), 500))]).catch(() => null);
   const picture = new Image();

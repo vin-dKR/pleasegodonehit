@@ -1,6 +1,7 @@
 ---
-// Lets everyone stop the moving characters, on every page. The choice is kept.
-// Hidden when the device already asks for less motion, because nothing moves.
+// Starts and stops the moving characters, on every page. The choice is kept, and
+// it wins over the device: someone whose system asks for less motion can still
+// wake the crew. Hidden only without JavaScript, because then nothing moves.
 import Icon from "./Icon.astro";
 interface Props {
   label?: boolean;
@@ -13,13 +14,13 @@ const { label = false, class: css } = Astro.props;
   {label && <span data-nap-label>Let the crew nap</span>}
 </button>
 <script>
-  import { canMove, isNapping, setNap } from "../scripts/brand/motion";
+  import { isNapping, setNap } from "../scripts/brand/motion";
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-nap]"));
   const paint = () => {
     const text = isNapping() ? "Wake the crew" : "Let the crew nap";
     for (const button of buttons) {
       const label = button.querySelector("[data-nap-label]");
-      button.hidden = !canMove();
+      button.hidden = false;
       if (label) label.textContent = text;
       else {
         button.setAttribute("aria-label", text);
@@ -30,6 +31,5 @@ const { label = false, class: css } = Astro.props;
   };
   for (const button of buttons) button.addEventListener("click", () => setNap(!isNapping()));
   document.addEventListener("crew-nap", paint);
-  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", paint);
   paint();
 </script>

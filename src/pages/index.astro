@@ -87,12 +87,14 @@ const faqs = [
         </div>
 
         <figure class="reel">
-          <div class="reel-art" role="img" aria-label="Example drop. One podcast clip is picked from a row of clips. It has a YouTube title, an Instagram caption and a TikTok inbox draft, and is approved to go out on Friday at 8 PM.">
+          <div class="reel-art">
+            <p class="sr-only">Example drop. One podcast clip is picked from a row of clips. It has a YouTube title, an Instagram caption and a TikTok inbox draft, and is approved to go out on Friday at 8 PM.</p>
             <div class="clip-row">
               <span class="still"><img src={buzzer.src} width="640" height="1138" alt="" /></span>
               <span class="pick">
                 <Crew name={CAST.hero} class="perch" enters />
-                <span class="still take">
+                <button type="button" class="wake" data-wake><span>Zzz…</span><b>Wake the crew</b></button>
+                <span class="still take" aria-hidden="true">
                 <img src={podcast.src} width="640" height="1138" alt="" fetchpriority="high" />
                 <span class="burned">he really<br />said <em>no</em></span>
                 <span class="take-time">0:34</span>
@@ -102,7 +104,7 @@ const faqs = [
               <span class="still"><img src={standup.src} width="640" height="1138" alt="" /></span>
               <span class="still"><img src={stream.src} width="640" height="1138" alt="" /></span>
             </div>
-            <div class="slips">
+            <div class="slips" aria-hidden="true">
               {picked.map((d) => (
                 <div class="slip">
                   <Network name={d.net} size={34} />
@@ -236,7 +238,7 @@ const faqs = [
     <section id="crew" class="wrap crew-show">
       <div class="crew-top">
         <h2>Meet your <span class="whitespace-nowrap">good-luck</span> crew.</h2>
-        <p>You bring the clip. They bring the luck. <span data-how hidden>Grab one and throw it, or tap it in mid-air to keep it up.</span></p>
+        <p>You bring the clip. They bring the luck. <span data-how hidden>Grab one and throw it, or tap it in mid-air to keep it up.</span> <span class="dozy-note">Your device asks for less motion, so they start asleep. Tap one to wake them.</span></p>
       </div>
       <div class="playpen on-field" data-playpen>
         <span class="pen-word" aria-hidden="true"><Fragment set:html={lineSvg("one hit")} /></span>

@@ -1,6 +1,6 @@
 import type { Account, Creator, Draft, Options, Workspace } from "../lib/contracts";
 import type { IconName } from "./icons";
-import { append, action, api, el, hint, icon, identity, problem, segmented, select } from "./workspace";
+import { append, action, api, calm, el, hint, icon, identity, problem, segmented, select } from "./workspace";
 
 const labels: Record<string, string> = {
   private: "Private", public: "Public", unlisted: "Unlisted", account: "Your X account’s visibility",
@@ -256,7 +256,7 @@ export function renderOptions(account: Account | undefined, options: Options, da
   const top = el("div", "row post-top");
   const state = el("span", "post-state");
   const close = action("", () => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return remove();
+    if (calm()) return remove();
     root.classList.add("leaving");
     window.setTimeout(remove, 170);
   }, "btn-icon");

@@ -1,4 +1,5 @@
-import { canMove, bringToLife, isNapping, onArrival } from "./brand/motion";
+import { bringToLife, enter, isNapping, onArrival, setNap } from "./brand/motion";
+import { calm } from "./calm";
 import { iconMarkup, type IconName } from "./icons";
 import "./playpen";
 
@@ -23,14 +24,19 @@ if (star) {
     for (const still of row) thump(still, -9, 50 + Math.abs(still.getBoundingClientRect().left - pick.getBoundingClientRect().left) * 0.22);
     many(".slip").forEach((slip, i) => thump(slip, -16, 90 + i * 70));
   };
-  star.put(0, -1200);
-  window.setTimeout(async () => {
-    await star.drop(Math.max(520, star.host.getBoundingClientRect().bottom + 60));
-    if (isNapping()) return;
-    land();
-    await pause(780);
-    void star.play("trick");
-  }, 420);
+  one("[data-wake]").addEventListener("click", () => setNap(false));
+  if (!isNapping()) {
+    star.put(0, -1200);
+    window.setTimeout(async () => {
+      await star.drop(Math.max(520, star.host.getBoundingClientRect().bottom + 60));
+      if (isNapping()) return;
+      land();
+      await pause(780);
+      void star.play("trick");
+    }, 420);
+  }
+  // Woken up: the first jump shakes the drop, like the landing does.
+  document.addEventListener("crew-nap", () => { if (!isNapping() && star.visible) window.setTimeout(land, 860); });
   one(".hero .btn-hit").addEventListener("pointerenter", () => { if (!star.busy) void star.play("cheer"); });
 }
 
@@ -71,9 +77,8 @@ if (seeker) {
     }
     searching = false;
   };
-  seeker.put(0, -4000);
-  onArrival(one(".wall-art"), () => void search(), 0.3);
-  seeker.host.addEventListener("click", () => void search());
+  enter(seeker, one(".wall-art"), { x: 0, y: -4000 }, () => void search(), 0.3);
+  seeker.host.addEventListener("click", () => { if (!isNapping()) void search(); });
   one(".last .btn-hit").addEventListener("pointerenter", () => { if (!searching && !seeker.busy) void seeker.play("cheer"); });
 }
 
@@ -246,7 +251,7 @@ if (fit) {
     }
     if (last && match && match !== last) {
       // On phones the list closes one plan and opens another, so rows slide.
-      const slid = cards.map((card, i) => canMove() ? tops[i]! - card.getBoundingClientRect().top : 0);
+      const slid = cards.map((card, i) => calm() ? 0 : tops[i]! - card.getBoundingClientRect().top);
       void move(match, from, slid[cards.indexOf(match)]!);
       cards.forEach((card, i) => { if (slid[i]) card.animate([{ transform: `translateY(${slid[i]}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }); });
     }

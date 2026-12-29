@@ -36,7 +36,7 @@ export function bytes(n: number) {
   return n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + " MB";
 }
 
-export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export { calm } from "./calm";
 
 export function byId<T extends Node = HTMLElement>(id: string) {
   return document.getElementById(id) as Node as T;

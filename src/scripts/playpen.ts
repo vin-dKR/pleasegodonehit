@@ -1,6 +1,6 @@
 // The playpen: grab one of the crew, throw it, or keep it up with taps. A toy,
 // with its own small physics. Everything also works from the keyboard, and
-// visitors who prefer less motion get a change of expression instead.
+// touching anyone wakes a sleeping crew.
 import { bringToLife, isNapping, onArrival, setNap, type Actor } from "./brand/motion";
 import { crewSvg } from "./brand/cast";
 import type { MascotName } from "./brand";
@@ -30,7 +30,7 @@ if (pen) {
     const host = button.querySelector<HTMLElement>(".crew")!;
     const actor = bringToLife(host, { poke: false });
     if (!actor) {
-      // No motion: a tap still gets a reaction.
+      // This browser cannot draw them. A tap still gets a reaction.
       const name = host.dataset.crew as MascotName;
       button.addEventListener("click", () => {
         host.innerHTML = crewSvg(name, { star: 1, mouth: 1, lidL: 0, pray: 0, open: name === "snip" ? 22 : 8, wing: 40, armL: 110, armR: -110 });
@@ -273,8 +273,10 @@ if (pen) {
     });
 
     // They drop in one by one the first time the stage is on screen.
-    for (const b of bodies) b.actor.put(0, -2400);
-    onArrival(pen, () => bodies.forEach((b, i) => window.setTimeout(async () => {
+    const wait = () => { for (const b of bodies) if (b.state === "waiting") b.actor.put(0, isNapping() ? 0 : -2400); };
+    wait();
+    document.addEventListener("crew-nap", wait);
+    onArrival(pen, () => bodies.forEach((b, i) => isNapping() ? b.state = "home" : window.setTimeout(async () => {
       if (b.actor.name === "dove") await b.actor.fly([{ x: W * 0.35, y: -floor * 0.8 }, { x: W * 0.12, y: -floor * 0.5 }, { x: 0, y: 0 }], 1.1);
       else await b.actor.drop(floor + b.actor.size * 1.4, 0.5);
       b.state = "home";

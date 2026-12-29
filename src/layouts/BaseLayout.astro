@@ -32,12 +32,15 @@ const fonts = "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..12
     <!-- Let the dashboard and its controls paint even when the font CDN is slow. -->
     <link href={fonts} rel="stylesheet" media="print" onload="this.setAttribute('media','all')" />
     <noscript><link href={fonts} rel="stylesheet" /></noscript>
-    <!-- Apply saved theme before first paint to avoid a flash. data-moves lets
-         characters that make an entrance wait off stage. -->
+    <!-- Apply saved theme before first paint to avoid a flash. data-moves means
+         motion is welcome: the visitor chose it, or the device has no objection.
+         data-dozy means the device asked for less and nobody has chosen yet. -->
     <script is:inline>
       (function () {
         try {
-          if (!matchMedia("(prefers-reduced-motion: reduce)").matches && localStorage.getItem("pgoh-crew-nap") !== "1") document.documentElement.dataset.moves = "";
+          var d = document.documentElement, less = matchMedia("(prefers-reduced-motion: reduce)").matches, nap = localStorage.getItem("pgoh-crew-nap");
+          if (nap ? nap === "0" : !less) d.dataset.moves = "";
+          else if (!nap) d.dataset.dozy = "";
         } catch (e) {}
         if (document.documentElement.dataset.accountTheme) return;
         try {

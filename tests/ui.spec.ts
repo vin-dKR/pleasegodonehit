@@ -783,7 +783,7 @@ for (const width of [1366, 390]) {
       expect(errors).toEqual([]);
     });
 
-    test("each character works where it was cast, and stands still for reduced motion", async ({page}) => {
+    test("each character works where it was cast, and sleeps until woken on a device that asks for less motion", async ({page}) => {
       const {errors} = await mount(page,fixture());
       await page.goto(origin);
       const who = (place: string) => page.locator(place).getAttribute("data-crew");
@@ -792,13 +792,13 @@ for (const width of [1366, 390]) {
       expect(await who(".take-spot > .crew")).toBe("lucky");
       expect(await who(".foot-mark > .crew")).toBe("dove");
       await expect(page.locator("[data-mate]")).toHaveCount(5);
-      // Stills only: no drawing, nothing to pause, and nobody hidden while waiting for an entrance.
-      await expect(page.locator("canvas")).toHaveCount(0);
-      await expect(page.locator("[data-nap]:visible")).toHaveCount(0);
-      expect(await page.locator(".crew > svg").evaluateAll(all => all.every(s => getComputedStyle(s).visibility === "visible"))).toBe(true);
-      const face = page.locator("[data-mate] .crew").first(), before = await face.innerHTML();
-      await page.getByRole("button",{name:"Play with Snip"}).click();
-      expect(await face.innerHTML()).not.toBe(before);
+      // Asleep: everyone is at home, the picture never changes, and there is a clear way to wake them.
+      const hero = page.locator(".pick > .crew"), drawing = () => hero.locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+      await expect(hero).toHaveClass(/alive/);
+      expect(await page.locator(".crew-canvas").evaluateAll(all => all.every(c => getComputedStyle(c).transform === "none"))).toBe(true);
+      const asleep = await drawing();
+      await page.waitForTimeout(500);
+      expect(await drawing()).toBe(asleep);
       // Lucky moves to the plan that fits.
       if (width < 640) await page.getByRole("group",{name:/Accounts you run/}).getByText("40",{exact:true}).click();
       else await page.locator("[name=accounts]").fill("30");
@@ -807,6 +807,35 @@ for (const width of [1366, 390]) {
       await page.goto(origin+"/dashboard");
       expect(await who(".slot-fan > .crew")).toBe("snip");
       expect(await who(".rider")).toBe("snip");
+      expect(errors).toEqual([]);
+    });
+
+    test("one click wakes the crew when the device asks for less motion, and it is remembered", async ({page}) => {
+      const {errors} = await mount(page,fixture());
+      await page.goto(origin);
+      const hero = page.locator(".pick > .crew"), drawing = () => hero.locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+      const wake = page.locator("[data-wake]");
+      await expect(wake).toBeVisible();
+      await expect(hero).toHaveClass(/alive/);
+      const asleep = await drawing();
+      await wake.click();
+      await expect(wake).toBeHidden();
+      await expect.poll(drawing).not.toBe(asleep);
+      // Everything else may move again too, not only the characters.
+      expect(await page.locator(".btn-hit").first().evaluate(b => getComputedStyle(b).transitionDuration)).not.toContain("1e-05");
+      await page.reload();
+      await expect(wake).toBeHidden();
+      await expect(hero).toHaveClass(/alive/);
+      const now = await drawing();
+      await expect.poll(drawing).not.toBe(now);
+      // The dashboard follows the same choice, and it can be taken back there.
+      await page.goto(origin+"/dashboard");
+      await expect(page.locator(".slot-fan > .crew")).toHaveClass(/alive/);
+      if (width > 768) {
+        await page.getByRole("button",{name:"Let the crew nap"}).click();
+        await page.goto(origin);
+        await expect(page.locator("html")).not.toHaveAttribute("data-moves","");
+      }
       expect(errors).toEqual([]);
     });
 

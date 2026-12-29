@@ -27,14 +27,15 @@ There is no animation library. `motion.ts` draws each character on its own small
 - **Stage.** `../playpen.ts` adds gravity, bounces and collisions.
 - **Menu logo.** `reel.ts` spins all five faces like a slot machine and always lands on Hope.
 
-`<Crew name="one" />` renders a still on the server. A script brings it to life with `bringToLife(host)`, or `whenSeen(host)` to wait until it is on screen.
+`<Crew name="one" />` renders a still on the server. A script brings it to life with `bringToLife(host)`, or `whenSeen(host)` to wait until it is on screen. Use `enter()` for an entrance, so a sleeping character is simply there.
 
 ## Rules
 
 - Characters stand on something: a card, a letter, a bar. Never float one in space.
 - They react to something real: a landing, a match, an upload, an accepted drop. One character per scene, except on the stage.
 - Text and buttons never wait for a character.
-- **Everyone can stop them.** The eye button lets the crew nap, on every page, and the choice is kept. Visitors who prefer reduced motion get stills and no button. Without JavaScript the stills are in the page.
+- **Everyone can stop and start them.** The eye button lets the crew nap or wakes it, on every page, and the choice is kept. Without JavaScript, stills are in the page.
+- **Devices that ask for less motion start asleep.** The hero then shows a "Wake the crew" bubble. Waking the crew also turns the rest of the interface motion back on, because the visitor asked for it. `data-moves` on `<html>` means motion is welcome, `data-dozy` means nobody has chosen yet. Use `calm()` from `src/scripts/calm.ts` before animating anything else.
 - Nothing is drawn for characters that are off screen or asleep. They doze off after 25 seconds without input.
 - Yellow is for the crew, Review, Publish and "this one". Blue is for anything interactive.
 - White fur cools down on light surfaces through the `--fur-*` colors in `base.css`. Do not recolor it by hand.

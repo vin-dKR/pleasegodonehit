@@ -69,6 +69,15 @@
   .take-time { position: absolute; left: 16px; top: 15px; padding: 4px 9px; border-radius: 8px; background: rgba(8, 10, 15, 0.72); font: 550 14px var(--font-mono); }
   .perch { position: absolute; bottom: calc(100% - 1px); left: 50%; margin-left: calc(var(--m) / -2); }
   .pick .perch { --m: calc(var(--w) * 0.55); bottom: calc(100% + 4px); left: 58%; }
+  /* Asleep because the device asks for less motion: One offers a way to wake everybody. */
+  .wake, .dozy-note, [data-dozy] [data-how] { display: none; }
+  [data-dozy] .dozy-note { display: inline; }
+  [data-dozy] .wake { position: absolute; right: 74%; bottom: calc(100% + var(--w) * 0.2); z-index: 5; display: grid; gap: 1px; width: max-content; max-width: calc(50vw - 62px); min-height: 48px; padding: 9px 16px 10px; border: 0; border-radius: 17px 17px 4px 17px; background: #fff; color: #121417; box-shadow: 0 14px 30px -12px rgba(3, 14, 60, 0.55); line-height: 1.2; text-align: left; transition: transform var(--mid) var(--spring); }
+  .wake span { color: #535863; font-size: 14px; }
+  .wake b { font-size: 16px; font-weight: 700; }
+  .wake:hover { background: #ffd93b; }
+  .wake:active { transform: scale(0.96); }
+  @media (max-width: 480px) { [data-dozy] .wake { bottom: calc(100% + var(--w) * 0.12); padding: 8px 12px 9px; } .wake b { font-size: 15px; } }
   .slips { position: relative; z-index: 4; display: grid; gap: 8px; width: min(100%, 350px); margin: -128px auto 0; }
   .slip { display: flex; align-items: center; gap: 13px; padding: 12px 15px 12px 12px; border-radius: 16px; background: #fff; color: #121417; box-shadow: 0 14px 30px -12px rgba(3, 14, 60, 0.55); }
   .slip > div { min-width: 0; }
