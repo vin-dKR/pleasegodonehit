@@ -2,303 +2,353 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import EmptyState from "../components/EmptyState.astro";
-import { PLATFORMS, YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+import Icon from "../components/Icon.astro";
+import Logo from "../components/Logo.astro";
+import Crew from "../components/Crew.astro";
+import NapToggle from "../components/NapToggle.astro";
+import { YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+import { CAST } from "../scripts/brand";
+import type { IconName } from "../scripts/icons";
 const { email } = Astro.locals.user;
 // Only the public workspace projection is sent to this authenticated page.
 // Escape HTML delimiters even in inert script data, including user captions.
 const initial = Astro.locals.initialWorkspace;
 const data = JSON.stringify(initial ?? null).replaceAll("<", "\\u003c");
-const navItems = [
-  { key: "upload", icon: "⇪", label: "Upload" },
-  { key: "accounts", icon: "👥", label: "Accounts" },
-  { key: "analytics", icon: "📊", label: "Analytics" },
-  { key: "library", icon: "🎬", label: "Library" },
-  { key: "calendar", icon: "📅", label: "Calendar" },
+const navItems: { key: IconName; label: string }[] = [
+  { key: "upload", label: "Upload" },
+  { key: "accounts", label: "Accounts" },
+  { key: "analytics", label: "Analytics" },
+  { key: "library", label: "Library" },
+  { key: "calendar", label: "Calendar" },
 ];
 const screenTitles: Record<string, string> = {
-  upload: "Upload & Distribute",
-  accounts: "Connected accounts",
+  upload: "New drop",
+  accounts: "Accounts",
   analytics: "Analytics",
-  library: "Video library",
-  calendar: "Content calendar",
+  library: "Library",
+  calendar: "Calendar",
 };
-
 ---
 
 <BaseLayout title="PleaseGodOneHit — Dashboard" theme={initial?.theme}>
-  <div class="flex min-h-screen bg-bg text-text">
-    <!-- SIDEBAR (desktop) -->
-    <aside class="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line bg-surface md:flex">
-      <a href="/" class="flex items-center gap-2.5 border-b border-line px-[18px] py-5 text-text no-underline">
-        <div class="wiggle-hover grid h-[30px] w-[30px] place-items-center rounded-lg bg-acc text-sm" style="transform:rotate(-6deg);">🙏</div>
-        <div class="font-display text-[12.5px] font-bold">PleaseGod<span class="text-acc">OneHit</span></div>
-      </a>
-      <nav class="flex flex-1 flex-col gap-1 p-3" aria-label="Dashboard sections">
+  <div class="app">
+    <!-- RAIL (desktop) -->
+    <aside class="rail">
+      <a href="/" class="rail-logo" aria-label="PleaseGodOneHit, back to landing page"><Logo as="face" size={52} /></a>
+      <nav class="rail-nav" aria-label="Dashboard sections">
+        <span class="nav-thumb" aria-hidden="true"></span>
         {navItems.map((n, i) => (
-          <button
-            type="button"
-            data-nav={n.key}
-            class:list={["dnav", n.key === "upload" && "active"]}
-            aria-current={n.key === "upload" ? "page" : undefined}
-          >
-            <span class="text-base" aria-hidden="true">{n.icon}</span>
-            <span class="flex-1">{n.label}</span>
-            <span class="kbd" aria-hidden="true">{i + 1}</span>
+          <button type="button" data-nav={n.key} class:list={["rail-item", n.key === "upload" && "active"]} aria-current={n.key === "upload" ? "page" : undefined}>
+            <Icon name={n.key} size={21} />
+            <span>{n.label}</span>
+            <kbd class="kbd" aria-hidden="true">{i + 1}</kbd>
           </button>
         ))}
       </nav>
-      <div class="border-t border-line p-3.5">
-        <div class="rounded-xl border border-line bg-card p-3.5">
-          <div class="font-mono text-[10.5px] text-muted">YOUR WORKSPACE</div>
-          <div id="usage" class="mt-1.5 text-[13px] font-semibold">{initial ? initial.usage.published + " published · " + initial.usage.pending + " pending" : "Loading…"}</div>
-          <button data-profile class="btn-ghost mt-3 w-full rounded-lg py-[9px] text-[12.5px]">Settings &amp; sign out</button>
-        </div>
-      </div>
+      <NapToggle />
+      <ThemeToggle />
+      <button data-profile class="me" aria-label="Settings and sign out" title={email}>{email.slice(0, 1).toUpperCase()}</button>
     </aside>
 
     <!-- MAIN -->
-    <main class="min-w-0 flex-1 pb-[96px] md:pb-0">
-      <!-- Topbar -->
-      <div class="flex items-center justify-between gap-3 border-b border-line" style="padding:14px clamp(16px,3.5vw,32px);">
-        <div class="flex min-w-0 items-center gap-3">
-          <a href="/" class="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-acc text-sm no-underline md:hidden" style="transform:rotate(-6deg);" aria-label="Back to landing page">🙏</a>
-          <div data-screen-title class="truncate font-display text-[17px] font-bold tracking-[-0.01em]">{screenTitles.upload}</div>
-        </div>
-        <div class="flex shrink-0 items-center gap-3">
-          <button type="button" data-palette-btn class="btn-ghost hidden h-9 items-center gap-2 rounded-[10px] px-3 font-mono text-[11px] text-muted md:flex" aria-label="Open command palette">
-            <span>Jump</span><span class="kbd">⌘K</span>
-          </button>
-          <ThemeToggle size={36} />
+    <main class="main">
+      <header class="topbar">
+        <a href="/" class="topbar-logo" aria-label="Back to landing page"><Logo as="face" size={40} /></a>
+        <h1 data-screen-title class="screen-title">{screenTitles.upload}</h1>
+        <button type="button" class="beacon" data-go="library" data-results title="See post results">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="usage">{initial ? initial.usage.published + " published · " + initial.usage.pending + " pending" : "Loading…"}</span>
+        </button>
+        <button type="button" data-palette-btn class="palette-btn" aria-label="Open command palette">
+          <Icon name="search" size={16} /><span>Jump to…</span><kbd class="kbd">⌘K</kbd>
+        </button>
+        <span class="topbar-mobile">
+          <ThemeToggle />
+          <button data-profile class="me" aria-label="Settings and sign out">{email.slice(0, 1).toUpperCase()}</button>
+        </span>
+      </header>
 
-          <button data-profile class="btn-ghost flex items-center gap-2.5 rounded-[10px] p-1.5 sm:pr-3" aria-label="Settings and sign out">
-            <span class="grid h-[26px] w-[26px] place-items-center rounded-lg bg-vio text-xs font-bold text-white">{email.slice(0,1).toUpperCase()}</span>
-            <span class="hidden max-w-40 truncate text-[13px] font-semibold sm:block">{email}</span>
-          </button>
-        </div>
-      </div>
-
-      <noscript><p class="p-5">Enable JavaScript to upload videos and manage your accounts.</p></noscript>
+      <noscript><p class="strip">Enable JavaScript to upload videos and manage your accounts.</p></noscript>
       {initial?.previewOnly && (
-        <p class="border-b border-line bg-surface px-5 py-2 text-xs text-muted">
-          <strong class="text-acc">Local preview</strong> · Connect accounts, upload and review clips. Publishing is off.
-        </p>
+        <p class="strip"><Icon name="alert" size={16} /><span><strong>Local preview.</strong> Connect accounts, upload and review clips. Publishing is off.</span></p>
       )}
-      <p id="youtube-live" class="border-b border-line bg-surface px-5 py-2 text-xs text-muted" hidden={!initial?.localYouTubeLive || !!initial?.previewOnly}>
-        <strong class="text-acc">YouTube publishing is live</strong> · Publish or Schedule authorizes real uploads to your selected channels.
-        Keep this computer awake and the local server running until uploads finish.
+      <p id="youtube-live" class="strip live" hidden={!initial?.localYouTubeLive || !!initial?.previewOnly}>
+        <span class="dot live" aria-hidden="true"></span>
+        <span><strong>YouTube publishing is live</strong> · Publish or Schedule authorizes real uploads to your selected channels.
+        Keep this computer awake and the local server running until uploads finish.</span>
       </p>
-      <div id="notice" role="status" class="m-4 rounded-xl border border-line bg-card p-4 text-sm" hidden={!!initial}>Loading your workspace…</div>
-      <section data-screen="upload" class="dash-screen" hidden>
+      <div id="notice" role="status" class="notice" hidden={!!initial}>Loading your workspace…</div>
+
+      <!-- UPLOAD -->
+      <section data-screen="upload" class="screen" hidden>
         <div class="workspace-grid">
-          <div class="dash-stack draft-column">
-            <button id="dropzone" class="dropzone rounded-2xl bg-surface px-6 py-11 text-center" disabled>
-              <span class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--acc) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">⇪</span>
-              <span class="mt-[18px] block font-display text-base font-bold">Drop your next banger</span>
-              <span class="mt-2 block text-[13.5px] text-muted">MP4 or MOV · H.264 with optional AAC · up to 4 GB</span>
-              <span id="storage-state" class="mt-2 block text-[13.5px] font-semibold text-acc"></span>
+          <div class="stage-column">
+            <button id="dropzone" class="dropzone" disabled>
+              <span class="slot-fan" aria-hidden="true">
+                <Crew name={CAST.upload} class="perch" enters />
+                <span class="slot-side l"></span><span class="slot-side r"></span>
+                <span class="slot-front"><Icon name="plus" size={30} /></span>
+              </span>
+              <span class="drop-copy">
+                <span class="drop-title">Drop your next banger</span>
+                <span class="hint">MP4 or MOV, H.264 with optional AAC, up to 4 GB. One clip at a time.</span>
+                <span id="storage-state" class="drop-cta"></span>
+              </span>
             </button>
             <input id="video-file" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" hidden />
-            <div id="uploading" hidden class="dash-card">
-              <div class="dash-row"><strong id="upload-name"></strong><button id="abort" class="chip">Cancel upload</button></div>
-              <progress id="progress" max="100" value="0" class="mt-4 w-full accent-acc" aria-label="Upload progress"></progress>
-              <p id="upload-status" class="hint" role="status"></p>
-            </div>
-            <p id="upload-error" class="text-warn" role="alert" hidden></p>
-            <div id="asset" class="dash-card" hidden>
-              <div class="dash-row">
-                <strong id="filename"></strong>
-                <button type="button" id="new-draft" class="chip">+ New upload</button>
-              </div>
-              <p id="metadata" class="hint"></p>
-              <video id="preview" controls playsinline preload="metadata" class="my-4 max-h-[430px] w-full rounded-xl bg-black"></video>
-              <label class="dash-field">Draft name
-                <input class="field" id="title" maxlength="100" placeholder="Name this clip" />
-              </label>
-              <div class="dash-row mt-3">
-                <span id="save-state" class="hint" role="status"></span>
-                <button id="save" class="chip">Save draft</button>
+
+            <div id="uploading" hidden class="uploading">
+              <div class="uploading-frame" id="local-frame"><Icon name="library" size={26} /></div>
+              <div class="uploading-info">
+                <p class="uploading-percent"><span id="upload-percent">0</span><small>%</small></p>
+                <strong id="upload-name"></strong>
+                <div class="ride"><Crew name={CAST.upload} class="rider" /><progress id="progress" max="100" value="0" aria-label="Upload progress"></progress></div>
+                <p id="upload-status" class="hint" role="status"></p>
+                <button id="abort" class="chip">Cancel upload</button>
               </div>
             </div>
-            <div id="recent" class="dash-card" hidden>
-              <div class="dash-row"><strong>Pick up where you left off</strong><button class="text-acc" data-go="library">Library →</button></div>
-              <div id="recents" class="mt-3 grid gap-2"></div>
+            <p id="upload-error" class="problem" role="alert" hidden></p>
+
+            <div id="asset" class="stage" hidden>
+              <div class="stage-screen">
+                <video id="preview" controls playsinline preload="metadata"></video>
+                <div id="mock" class="mock" aria-hidden="true" hidden></div>
+              </div>
+              <label class="mock-toggle check" id="mock-toggle" hidden><input type="checkbox" id="mock-on" checked /><span>Show roughly where the app covers your clip</span></label>
+              <div class="stage-info">
+                <label class="field-label">Draft name
+                  <input class="field" id="title" maxlength="100" placeholder="Name this clip" />
+                </label>
+                <p class="stage-meta"><span id="filename"></span><span id="metadata"></span></p>
+                <div class="stage-actions">
+                  <span id="save-state" class="save-state" role="status"></span>
+                  <button id="save" class="btn btn-text">Save draft</button>
+                  <button type="button" id="new-draft" class="btn btn-text"><Icon name="plus" size={15} />New upload</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="recent" class="recent" hidden>
+              <div class="row"><h2 class="h">Pick up where you left off</h2><button class="btn btn-text" data-go="library"><span class="go">Library</span><Icon name="right" size={14} /></button></div>
+              <div id="recents" class="recents"></div>
             </div>
           </div>
-          <div class="dash-stack">
-            <div class="dash-card">
-              <div class="dash-row">
-                <strong>Destinations</strong>
-                <span class="font-mono text-[11px] text-acc" id="selected" aria-live="polite">0 SELECTED</span>
-              </div>
-              <p class="hint mt-1">Choose up to {YOUTUBE_CHANNELS_PER_CLIP} YouTube channels for this clip and one account per other network. Eligible Facebook Pages can also crosspost.</p>
-              <div id="picker"></div>
-              <button class="btn-ghost dash-action mt-4 w-full" data-go="accounts" id="add-another">+ Connect account</button>
+
+          <div class="panel cast">
+            <div class="row">
+              <h2 class="h">Destinations</h2>
+              <span class="tally" id="selected" aria-live="polite">0 SELECTED</span>
             </div>
-            <form id="composer" class="dash-stack" hidden>
-              <div id="options" class="dash-stack"></div>
-              <div class="dash-card dash-stack">
-                <div class="dash-row"><strong>Timing</strong><span class="hint" data-zone></span></div>
-                <div class="flex gap-2" role="group" aria-label="Post timing">
-                  <button type="button" data-timing="now" class="seg active" aria-pressed="true">🚀 Now</button>
-                  <button type="button" data-timing="later" class="seg" aria-pressed="false">⏰ Schedule</button>
+            <p class="hint">Up to {YOUTUBE_CHANNELS_PER_CLIP} YouTube channels per clip and one account on each other network. Eligible Facebook Pages can also crosspost.</p>
+            <div id="picker"></div>
+            <button class="btn btn-quiet wide" data-go="accounts" id="add-another">+ Connect account</button>
+          </div>
+
+          <form id="composer" hidden>
+            <div class="posts">
+              <div id="lineup" class="lineup" role="group" aria-label="Jump to a destination"></div>
+              <div id="options" class="stack"></div>
+            </div>
+            <div class="panel launch">
+              <div class="launch-scroll">
+              <div class="launch-part">
+                <div class="row"><h2 class="h">Timing</h2><span class="hint" data-zone></span></div>
+                <div class="segs" role="group" aria-label="Post timing" data-segs>
+                  <button type="button" data-timing="now" class="seg active" aria-pressed="true"><Icon name="bolt" size={16} />Now</button>
+                  <button type="button" data-timing="later" class="seg" aria-pressed="false"><Icon name="clock" size={16} />Schedule</button>
                 </div>
-                <label class="dash-field" id="time-field" hidden>Start publishing at
-                  <input class="field" type="datetime-local" id="scheduled" />
-                </label>
-                <label class="dash-field">Campaign deadline (optional)
+                <div id="time-field" class="stack-s" hidden>
+                  <label class="field-label">Start publishing at
+                    <input class="field" type="datetime-local" id="scheduled" />
+                  </label>
+                  <div class="quick" id="quick-times" role="group" aria-label="Quick times"></div>
+                </div>
+                <label class="field-label">Campaign deadline (optional)
                   <input class="field" type="datetime-local" id="deadline" />
                   <span class="hint">Skip unstarted posts after this time. A network may finish processing later.</span>
                 </label>
-                <div class="grid gap-2" id="quota-controls" hidden>
+                <div class="stack-s" id="quota-controls" hidden>
                   <p class="hint" id="quota"></p>
-                  <label class="dash-check"><input type="checkbox" id="defer" />If YouTube runs out of upload calls, try after the next Pacific midnight, before my deadline.</label>
+                  <label class="check"><input type="checkbox" id="defer" /><span>If YouTube runs out of upload calls, try after the next Pacific midnight, before my deadline.</span></label>
                 </div>
               </div>
-              <div class="dash-card dash-stack">
-                <strong>One last check 🙏</strong>
-                <label class="dash-check"><input id="rights" type="checkbox" required />I own this original clip or have permission to distribute it for this campaign to these accounts.</label>
-                <label class="dash-check"><input id="music" type="checkbox" required />I have the necessary music rights for every destination.</label>
-                <label class="dash-check"><input id="disclosures" type="checkbox" required />I’ve included all required sponsorship, AI and other disclosures. I’m following each network’s content and duplicate rules.</label>
+              <div class="launch-part">
+                <h2 class="h">One last check</h2>
+                <label class="check"><input id="rights" type="checkbox" required /><span>I own this original clip or have permission to distribute it for this campaign to these accounts.</span></label>
+                <label class="check"><input id="music" type="checkbox" required /><span>I have the necessary music rights for every destination.</span></label>
+                <label class="check"><input id="disclosures" type="checkbox" required /><span>I’ve included all required sponsorship, AI and other disclosures. I’m following each network’s content and duplicate rules.</span></label>
                 <p class="hint">Use the network’s own tools if a required disclosure is unavailable here.</p>
-                <p id="validation" class="text-warn" role="alert" hidden></p>
-                <button id="review" class="btn-acc rounded-xl p-4 font-display text-sm">Review posts →</button>
               </div>
-            </form>
-          </div>
+              </div>
+              <div class="launch-foot">
+                <p id="validation" class="problem" role="alert" hidden></p>
+                <button id="review" class="btn btn-hit btn-big wide"><span class="go">Review posts</span><Icon name="arrow" /></button>
+                <p id="ready-note" class="ready-note hint" aria-live="polite"></p>
+              </div>
+            </div>
+          </form>
         </div>
       </section>
 
-      <section data-screen="accounts" class="dash-screen" hidden>
-        <div class="dash-row">
-          <strong id="account-count"></strong>
-          <button class="btn-acc dash-action" id="connect">+ Add another</button>
+      <!-- ACCOUNTS -->
+      <section data-screen="accounts" class="screen" hidden>
+        <div class="screen-bar">
+          <div>
+            <p class="lead" id="account-count"></p>
+            <p class="hint">Connect the accounts you control. Nothing gets posted until you approve it.</p>
+          </div>
+          <button class="btn btn-ink" id="connect">+ Add another</button>
         </div>
-        <p class="hint mt-2">Connect the accounts you control. Nothing gets posted until you approve it.</p>
         <div id="connections"></div>
-        <div id="first-account" hidden class="mt-5">
-          <EmptyState icon="👥" title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
-          <div id="first-providers" class="provider-list mt-4"></div>
+        <div id="first-account" hidden>
+          <EmptyState who={CAST.accounts} title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
+          <div id="first-providers" class="provider-list narrow"></div>
         </div>
       </section>
 
-      <section data-screen="analytics" class="dash-screen" hidden>
-        <div id="stats" class="account-grid"></div>
-        <div class="dash-card mt-5">
-          <strong>Publishing activity</strong>
-          <p class="hint mt-2">Only posts confirmed by the network count as published. Check the library for individual results.</p>
-          <button data-go="library" data-results class="btn-ghost dash-action mt-4">View results →</button>
-        </div>
+      <!-- ANALYTICS -->
+      <section data-screen="analytics" class="screen" hidden>
+        <div id="stats"></div>
       </section>
 
-      <section data-screen="library" class="dash-screen" hidden>
-        <div class="dash-row mb-4">
-          <div class="flex flex-wrap gap-2">
-            <button class="chip active" data-view="clips" aria-pressed="true">Clips</button>
-            <button class="chip" data-view="jobs" aria-pressed="false">Post results</button>
+      <!-- LIBRARY -->
+      <section data-screen="library" class="screen" hidden>
+        <div class="screen-bar">
+          <div class="segs fit" data-segs role="group" aria-label="Library view">
+            <button class="seg active" data-view="clips" aria-pressed="true">Clips</button>
+            <button class="seg" data-view="jobs" aria-pressed="false">Post results</button>
           </div>
-          <button class="chip" data-refresh>↻ Refresh</button>
+          <button class="btn-icon" data-refresh aria-label="Refresh" title="Refresh"><Icon name="refresh" /></button>
         </div>
         <div id="clips-view">
-          <label class="dash-field mb-4">
+          <label class="search-box library-search">
+            <Icon name="search" size={17} />
             <input class="field" type="search" id="library-search" placeholder="Search loaded clips…" aria-label="Search loaded clips" />
           </label>
-          <div id="clips" class="account-grid"></div>
-          <div id="empty-library" hidden><EmptyState icon="🎬" title="Your library is empty" body="Upload your next banger to start a private draft.">
-            <button data-go="upload" class="btn-acc dash-action mt-3">Upload a clip</button>
-          </EmptyState></div>
-          <button id="more-clips" class="chip mt-4" hidden>Load earlier clips</button>
+          <div id="clips" class="wall"></div>
+          <div id="empty-library" hidden>
+            <EmptyState who={CAST.library} title="Your library is empty" body="Upload your next banger to start a private draft.">
+              <button data-go="upload" class="btn btn-ink mt-5">Upload a clip</button>
+            </EmptyState>
+          </div>
+          <button id="more-clips" class="btn btn-quiet more" hidden>Load earlier clips</button>
         </div>
         <div id="jobs-view" hidden>
-          <div class="dash-row mb-4">
-            <span class="hint" data-zone></span>
-            <select class="chip" id="job-filter" aria-label="Filter results by status"></select>
+          <div class="row results-bar">
+            <select class="field" id="job-filter" aria-label="Filter results by status"></select>
+            <span class="hint">Times in <span data-zone></span></span>
           </div>
-          <div id="results" class="dash-stack"></div>
-          <button class="chip mt-4" data-more-jobs hidden>Load earlier results</button>
+          <div id="results" class="results"></div>
+          <button class="btn btn-quiet more" data-more-jobs hidden>Load earlier results</button>
         </div>
       </section>
 
-      <section data-screen="calendar" class="dash-screen" hidden>
-        <div class="dash-row mb-4">
-          <span class="hint">Release dates · <span data-zone></span></span>
-          <button class="chip" data-refresh>↻ Refresh</button>
+      <!-- CALENDAR -->
+      <section data-screen="calendar" class="screen" hidden>
+        <div class="screen-bar">
+          <div class="week-nav">
+            <button class="btn-icon" id="week-prev" aria-label="Earlier week"><Icon name="left" /></button>
+            <button class="btn-icon" id="week-next" aria-label="Later week"><Icon name="right" /></button>
+            <p class="lead" id="week-label" aria-live="polite"></p>
+            <button class="btn btn-text" id="week-today">Today</button>
+          </div>
+          <span class="row-tight"><span class="hint zone-hint" data-zone></span><button class="btn-icon" data-refresh aria-label="Refresh" title="Refresh"><Icon name="refresh" /></button></span>
         </div>
-        <div class="flex flex-wrap gap-3.5 mb-5">
-          {PLATFORMS.map((p) => (
-            <div class="flex items-center gap-1.5 font-mono text-[10px] text-muted">
-              <span class="h-2 w-2 rounded-full" style={`background:${p.color};`}></span>{p.initial}
-            </div>
-          ))}
+        <div id="day-strip" class="day-strip" role="group" aria-label="Jump to a day"></div>
+        <div id="agenda" class="agenda"></div>
+        <div id="empty-calendar" hidden>
+          <EmptyState who={CAST.calendar} sleepy title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." />
         </div>
-        <div id="agenda" class="account-grid"></div>
-        <div id="empty-calendar" hidden><EmptyState icon="📅" title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." /></div>
-        <button class="chip mt-4" data-more-jobs hidden>Load more dates</button>
+        <button class="btn btn-quiet more" data-more-jobs hidden>Load more dates</button>
       </section>
     </main>
 
     <!-- MOBILE TAB BAR -->
-    <nav class="tabbar md:hidden" aria-label="Dashboard sections">
+    <nav class="tabbar" aria-label="Dashboard sections">
+      <span class="nav-thumb" aria-hidden="true"></span>
       {navItems.map((n) => (
-        <button type="button" data-nav={n.key} class:list={["tab-btn", n.key === "upload" && "active"]}>
-          <span class="ic" aria-hidden="true">{n.icon}</span>{n.label}
+        <button type="button" data-nav={n.key} class:list={["tab-item", n.key === "upload" && "active"]}>
+          <Icon name={n.key} size={21} /><span>{n.label}</span>
         </button>
       ))}
     </nav>
   </div>
 
+  <!-- Drop anywhere on the upload screen -->
+  <div id="drop-veil" class="drop-veil" aria-hidden="true" hidden>
+    <Crew name={CAST.upload} size={210} pose={{ open: 22, star: 1 }} />
+    <span class="drop-title">Let it go</span>
+  </div>
 
-  <dialog id="profile" class="dash-dialog overlay-panel" aria-labelledby="profile-heading">
-    <div class="dash-row">
-      <h2 class="font-display font-bold" id="profile-heading">Your account</h2>
-      <button data-close class="chip">Close</button>
+  <dialog id="profile" class="dialog" aria-labelledby="profile-heading">
+    <div class="dialog-top">
+      <h2 class="dialog-title" id="profile-heading">Your account</h2>
+      <button data-close class="btn-icon" aria-label="Close"><Icon name="close" /></button>
     </div>
-    <p class="mt-4 break-all">{email}</p>
-    <p class="hint my-3">We store private clips, draft details, encrypted social permissions and publishing history. Manage individual connections in Accounts. Read our <a href="/privacy" class="text-acc underline">privacy notice</a>.</p>
+    <p class="profile-email"><span class="me" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span><span>{email}</span></p>
+    <p class="hint">We store private clips, draft details, encrypted social permissions and publishing history. Manage individual connections in Accounts. Read our <a href="/privacy">privacy notice</a>.</p>
+    <NapToggle label class="btn btn-quiet wide mt-5" />
     <form method="post" action="/auth/logout" id="logout">
-      <button class="btn-acc dash-action w-full">Sign out</button>
+      <button class="btn btn-ink wide">Sign out</button>
     </form>
-    <details class="mt-5 border-t border-line pt-4">
-      <summary class="cursor-pointer text-warn">Delete account</summary>
-      <p class="hint my-3">This permanently deletes your workspace and clips. Posts already sent to networks may remain there. You can’t undo this.</p>
-      <form id="delete" class="dash-stack">
-        <label class="dash-field">Type DELETE to confirm<input class="field" autocomplete="off" pattern="DELETE" required /></label>
-        <p class="text-warn" role="alert" hidden></p>
-        <button class="btn-ghost dash-action text-warn">Permanently delete account</button>
+    <details class="danger-zone">
+      <summary><Icon name="trash" size={16} />Delete account</summary>
+      <p class="hint">This permanently deletes your workspace and clips. Posts already sent to networks may remain there. You can’t undo this.</p>
+      <form id="delete" class="stack-s">
+        <label class="field-label">Type DELETE to confirm<input class="field" autocomplete="off" pattern="DELETE" required /></label>
+        <p class="problem" role="alert" hidden></p>
+        <button class="btn btn-danger">Permanently delete account</button>
       </form>
     </details>
   </dialog>
 
-  <dialog id="link" class="dash-dialog overlay-panel" aria-labelledby="link-heading">
-    <div class="dash-row">
-      <h2 class="font-display font-bold" id="link-heading">Add another account</h2>
-      <button data-close class="chip">Close</button>
+  <dialog id="link" class="dialog" aria-labelledby="link-heading">
+    <div class="dialog-top">
+      <h2 class="dialog-title" id="link-heading">Add another account</h2>
+      <button data-close class="btn-icon" aria-label="Close"><Icon name="close" /></button>
     </div>
-    <p class="hint my-4">Choose an account on the network’s own consent screen. You can connect several accounts to the same network. Each post still needs your approval.</p>
+    <p class="hint">Choose an account on the network’s own consent screen. You can connect several accounts to the same network. Each post still needs your approval.</p>
     <div id="providers" class="provider-list"></div>
-    <p id="connect-status" class="text-acc mt-4" role="status" hidden></p>
-    <p id="connect-error" class="text-warn mt-4" role="alert" hidden></p>
+    <p id="connect-status" class="connect-status" role="status" hidden></p>
+    <p id="connect-error" class="problem" role="alert" hidden></p>
   </dialog>
 
-  <dialog id="confirmation" class="dash-dialog overlay-panel" aria-labelledby="confirmation-heading">
-    <div class="dash-row">
-      <h2 class="font-display font-bold" id="confirmation-heading">Ready for the world?</h2>
+  <dialog id="confirmation" class="dialog review" aria-labelledby="confirmation-heading">
+    <div class="dialog-top">
+      <h2 class="dialog-title" id="confirmation-heading">Ready for the world?</h2>
       <button data-close class="chip">Edit</button>
     </div>
-    <div id="summary" class="dash-stack mt-4"></div>
-    <p id="live-visibility" class="mt-4 text-sm font-semibold" hidden></p>
-    <p id="publish-error" class="mt-4 text-warn" role="alert" hidden></p>
-    <button class="btn-acc mt-5 w-full rounded-xl p-4 font-display text-sm" id="publish"></button>
+    <div id="summary" class="review-body"></div>
+    <div class="review-foot">
+      <p id="live-visibility" class="live-visibility" hidden></p>
+      <p id="publish-error" class="problem" role="alert" hidden></p>
+      <button class="btn btn-hit btn-big wide" id="publish"></button>
+    </div>
+  </dialog>
+
+  <!-- Replaces the browser's own confirm and prompt boxes -->
+  <dialog id="ask" class="dialog ask" aria-labelledby="ask-title" aria-describedby="ask-body">
+    <form method="dialog">
+      <h2 class="dialog-title" id="ask-title"></h2>
+      <p class="ask-body" id="ask-body"></p>
+      <label class="field-label" id="ask-field" hidden><span id="ask-label"></span><input class="field" id="ask-input" maxlength="64" autocomplete="off" /></label>
+      <div class="quick" id="ask-choices"></div>
+      <div class="ask-actions">
+        <button type="button" class="btn btn-quiet" id="ask-cancel">Never mind</button>
+        <button class="btn btn-ink" id="ask-confirm" value="yes"></button>
+      </div>
+    </form>
   </dialog>
 
   <!-- COMMAND PALETTE -->
-  <div data-palette class="overlay palette" hidden role="dialog" aria-modal="true" aria-label="Command palette">
-    <div class="overlay-panel" style="width:min(520px,100%); border-radius:16px;">
-      <div class="flex items-center gap-3 border-b border-line px-4 py-3">
-        <span class="text-muted" aria-hidden="true">⌕</span>
-        <input data-palette-input class="w-full border-none bg-transparent text-[15px] text-text outline-none placeholder:text-muted" placeholder="Jump to…" autocomplete="off" spellcheck="false" />
-        <span class="kbd">esc</span>
-      </div>
-      <div data-palette-list class="flex flex-col gap-0.5 p-2" role="listbox"></div>
+  <div data-palette class="palette" hidden role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="palette-panel">
+      <label class="palette-search">
+        <Icon name="search" />
+        <input data-palette-input placeholder="Jump to a screen, clip or action…" aria-label="Search commands" role="combobox" aria-expanded="true" aria-controls="palette-list" autocomplete="off" spellcheck="false" />
+        <kbd class="kbd">esc</kbd>
+      </label>
+      <div data-palette-list id="palette-list" class="palette-list" role="listbox" aria-label="Results"></div>
     </div>
   </div>
 

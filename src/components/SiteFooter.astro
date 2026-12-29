@@ -1,0 +1,41 @@
+---
+// Shared footer: what the product is, where to go, and the full wordmark.
+import Logo from "./Logo.astro";
+import Crew from "./Crew.astro";
+import { CAST } from "../scripts/brand";
+interface Props {
+  base?: string;
+}
+const { base = "/" } = Astro.props;
+const groups = [
+  { title: "Product", links: [
+    { href: `${base}#how`, label: "How it works" }, { href: `${base}#features`, label: "Features" },
+    { href: `${base}#pricing`, label: "Pricing" }, { href: `${base}#faq`, label: "FAQ" },
+  ] },
+  { title: "Your workspace", links: [
+    { href: "/dashboard", label: "Dashboard" }, { href: "/auth/login", label: "Sign in" }, { href: "/auth/signup", label: "Create account" },
+  ] },
+  { title: "Your data", links: [{ href: "/privacy", label: "Privacy" }] },
+];
+---
+<footer class="foot on-field">
+  <div class="foot-top">
+    <p class="foot-line">Built for the ones still grinding.</p>
+    <nav class="foot-nav" aria-label="Footer">
+      {groups.map((g) => (
+        <div>
+          <h2>{g.title}</h2>
+          <ul>{g.links.map((l) => (<li><a href={l.href}>{l.label}</a></li>))}</ul>
+        </div>
+      ))}
+    </nav>
+  </div>
+  <div class="foot-mark">
+    <Crew name={CAST.footer} class="perch" enters />
+    <a href="/" aria-label="PleaseGodOneHit home"><Logo as="name" /></a>
+  </div>
+  <div class="foot-end">
+    <p>© 2026 PleaseGodOneHit</p>
+    <p>You approve every post. Availability depends on provider approval and account eligibility.</p>
+  </div>
+</footer>

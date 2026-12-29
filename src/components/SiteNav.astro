@@ -1,0 +1,40 @@
+---
+// Shared navigation for public pages. "field" sits on the blue hero and turns
+// solid after scrolling. "solid" is for plain pages.
+import Icon from "./Icon.astro";
+import Logo from "./Logo.astro";
+import NapToggle from "./NapToggle.astro";
+import ThemeToggle from "./ThemeToggle.astro";
+interface Props {
+  tone?: "field" | "solid";
+  base?: string;
+}
+const { tone = "solid", base = "/" } = Astro.props;
+const links = [
+  { id: "how", label: "How it works" },
+  { id: "features", label: "Features" },
+  { id: "pricing", label: "Pricing" },
+  { id: "faq", label: "FAQ" },
+];
+---
+<a href="#main" class="skip">Skip to content</a>
+<nav class:list={["site-nav", "nav-" + tone, tone === "field" && "on-field"]} aria-label="Main">
+  <a href="/" class="site-logo" aria-label="PleaseGodOneHit home"><Logo size={46} /></a>
+  <div class="site-links">
+    {links.map((l) => (<a href={`${base}#${l.id}`} data-spy={l.id}>{l.label}</a>))}
+  </div>
+  <div class="site-actions">
+    <NapToggle />
+    <ThemeToggle />
+    <a href="/auth/login" class="btn site-signin">Sign in</a>
+    <button type="button" data-menu-btn class="btn-icon site-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+      <span class="m-open"><Icon name="menu" size={24} /></span><span class="m-close"><Icon name="close" size={24} /></span>
+    </button>
+  </div>
+  <div id="mobile-menu" data-menu class="site-menu">
+    {links.map((l) => (<a href={`${base}#${l.id}`}>{l.label}</a>))}
+    <NapToggle label />
+    <a href="/auth/login" class="btn btn-ink btn-big">Sign in</a>
+  </div>
+</nav>
+<script src="../scripts/site.ts"></script>

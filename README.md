@@ -107,7 +107,7 @@ Pages handles SSR, uploads and approval. The separate Worker must run the queue 
 src/
   middleware.ts          # auth, origin and request checks
   pages/
-    index.astro          # landing page
+    index.astro          # landing page. Its plans are suggested prices only: no checkout, no enforced limits
     dashboard.astro      # dashboard navigation, library, editor and review
     auth/                # AuthKit sign-in, signup, callback and logout
     oauth/               # publishing callbacks
@@ -123,11 +123,27 @@ src/
     distribute.ts        # validation, revision checks and atomic approval
     outbox.ts, quota.ts  # durable dispatch, actions and shared capacity
     workspace.ts         # private library, calendar jobs and usage
-  components/            # ThemeToggle, EmptyState
+  assets/clips/          # original rendered stills used on the landing page
+  components/            # Logo, Crew, SiteNav, SiteFooter, Icon, Network, EmptyState, ThemeToggle
+                         # NapToggle: stops the moving characters, see docs/brand.md
   scripts/
-    dashboard.ts         # dashboard: hash routing, publishing review, ⌘K palette, filters, toasts
-    landing.ts           # landing: scroll reveals, count-ups, section spy, mobile menu, spotlights
-  styles/global.css      # Tailwind v4 tokens + component classes + animations (design system)
+    dashboard.ts         # drafts, autosave, uploads, review and publishing
+    navigation.ts        # hash routing, number keys and the ⌘K palette
+    workspace.ts         # shared helpers, account browser, segmented controls, toasts
+    post-options.ts      # per-destination fields, counters and review rows
+    results.ts           # library wall, grouped results, analytics and calendar
+    player.ts            # clip player, hover scrubbing and browser-made posters
+    polish.ts            # drop anywhere, app overlay, readiness and the success moment
+    brand/               # the crew: drawings, moves, animation engine, menu logo, lettering
+    ask.ts               # in-app confirm and prompt dialogs
+    icons.ts             # icon and network mark paths
+    site.ts              # public pages: nav, mobile menu, section spy, footer and not-found scenes
+    playpen.ts           # the stage where visitors can throw the crew around
+    landing.ts           # practice drop simulation and plan finder
+  styles/
+    global.css           # entry, imports the three files below in order
+    base.css             # tokens, type, buttons, fields, status (design system)
+    app.css, landing.css # dashboard screens, public pages
 worker/
   index.ts, consume.ts   # scheduled cleanup, queue delivery and recovery
 ```

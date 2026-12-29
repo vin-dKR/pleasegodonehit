@@ -30,9 +30,11 @@ export function localBindings(vars, privateOnly) {
 // Astro asks ASSETS for unmatched paths. Never serve the server bundle,
 // Wrangler state, source maps or arbitrary filesystem paths.
 async function assetService() {
-  const contentTypes = { js: "text/javascript", css: "text/css", svg: "image/svg+xml", woff2: "font/woff2" };
+  const contentTypes = {
+    js: "text/javascript", css: "text/css", svg: "image/svg+xml", woff2: "font/woff2", webp: "image/webp", png: "image/png",
+  };
   const assets = new Map();
-  for (const file of ["favicon.svg", ...(await readdir("dist/_astro")).map(name => "_astro/" + name)]) {
+  for (const file of ["favicon.svg", "apple-touch-icon.png", ...(await readdir("dist/_astro")).map(name => "_astro/" + name)]) {
     const type = contentTypes[file.split(".").pop()];
     if (type) assets.set("/" + file, { type, body: await readFile("dist/" + file) });
   }

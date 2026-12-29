@@ -1,17 +1,19 @@
 ---
-// Friendly on-brand empty state for dashboard screens with no data yet.
-// Optional slot renders a CTA under the copy.
+// Friendly empty state for dashboard screens with no data yet: one of the crew
+// waits with you. Optional slot renders a CTA under the copy.
+import Crew from "./Crew.astro";
+import type { MascotName } from "../scripts/brand";
 interface Props {
-  icon: string;
   title: string;
   body: string;
+  who: MascotName;
+  sleepy?: boolean;
 }
-const { icon, title, body } = Astro.props;
+const { title, body, who, sleepy } = Astro.props;
 ---
-
 <div class="empty">
-  <div class="text-[36px]" aria-hidden="true">{icon}</div>
-  <div class="mt-1 font-display text-[15px] font-bold">{title}</div>
-  <p class="max-w-[44ch] text-[13.5px] leading-relaxed text-muted" style="text-wrap:pretty;">{body}</p>
+  <Crew name={who} sleepy={sleepy} size={132} />
+  <h3>{title}</h3>
+  <p>{body}</p>
   <slot />
 </div>
