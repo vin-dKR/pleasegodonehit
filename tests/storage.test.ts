@@ -474,6 +474,13 @@ if (process.env.PGOH_TEST_R2 === "1")
       assert.equal(icon.status, 200);
       assert.equal(icon.headers.get("content-type"), "image/svg+xml");
       assert.equal((await fetch(new URL("/_worker.js/index.js",base))).status, 404);
+      // Everything the pages can ask for is there, photos and home screen icon included.
+      const page = await (await fetch(base)).text();
+      const asked = Array.from(page.matchAll(/(?:src|href)="(\/[^"#]+\.\w+)"/g), match => match[1]!);
+      assert(asked.some(path => path.endsWith(".webp")));
+      for (const path of new Set([...asked, ...readdirSync("dist/_astro").map(name => "/_astro/" + name)])) {
+        assert.equal((await fetch(new URL(path, base))).status, 200, path);
+      }
       await tick();
     });
     let cookie = "";
