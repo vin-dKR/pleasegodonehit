@@ -107,7 +107,7 @@ Pages handles SSR, uploads and approval. The separate Worker must run the queue 
 src/
   middleware.ts          # auth, origin and request checks
   pages/
-    index.astro          # landing page
+    index.astro          # landing page. Its plans are suggested prices only: no checkout, no enforced limits
     dashboard.astro      # dashboard navigation, library, editor and review
     auth/                # AuthKit sign-in, signup, callback and logout
     oauth/               # publishing callbacks

@@ -33,16 +33,29 @@ const outcomes = [
   { net: "youtube", handle: "@clipvault", tone: "go", icon: "refresh", label: "Processing" },
   { net: "tiktok", handle: "@w.moments", tone: "warn", icon: "inbox", label: "Finish in TikTok" },
 ] as const;
+// Suggested monthly prices to test. The app has no checkout and does not
+// enforce these limits, so the page says so and paid plans have no buy button.
+const plans = [
+  { name: "Free", price: 0, accounts: 2, clips: 5, line: "Get your first two pages going." },
+  { name: "Creator", price: 12, accounts: 5, clips: 60, line: "One name, a page on every network." },
+  { name: "Clipper Pro", price: 29, accounts: 15, clips: 200, line: "Several pages and a clip habit." },
+  { name: "Agency", price: 79, accounts: 40, clips: 600, line: "A full roster, posting daily." },
+];
+// Where the sliders start. The first plan with room for both gets the halo.
+const start = { accounts: 8, clips: 90 };
+const fitting = plans.find((p) => p.accounts >= start.accounts && p.clips >= start.clips)!;
 const faqs = [
   { q: "Does signing in let you post?", a: "No. You connect social accounts separately. You can even use a different Google account for YouTube. We only send a post after you review it and choose Publish or Schedule." },
   { q: "Can I connect more than one account?", a: "Yes. Search by handle, filter by network or organize accounts into groups. Each network decides which accounts and permissions are eligible." },
   { q: "Can I send the same clip to several accounts?", a: `Choose up to ${YOUTUBE_CHANNELS_PER_CLIP} YouTube channels for a clip and one original post per other network. Eligible Facebook Pages can also crosspost. You must have rights to the footage, music and campaign for each account.` },
+  { q: "Can I buy a plan today?", a: "Not yet. The prices here are suggestions and may change. There is no checkout, and creating an account doesn’t start a paid plan." },
   { q: "When will my posts appear?", a: "Choose now or a date in your local time zone. Provider processing, approval and shared quotas can delay a post. Check the library for updates or cancel pending work." },
   { q: "Where can I see what happened?", a: "Open the library to check each result. If one post fails, you can retry that destination when it's safe. TikTok drafts need a final step in TikTok." },
 ];
 const navLinks = [
   { href: "#how", label: "How it works" },
   { href: "#features", label: "Features" },
+  { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
 ];
 const words = ["he", "really", "said", "no"];
@@ -194,6 +207,54 @@ const words = ["he", "really", "said", "no"];
       </div>
     </section>
 
+    <!-- PRICING -->
+    <section id="pricing" class="wrap pricing">
+      <div class="pricing-top">
+        <div>
+          <h2>How big is your flock?</h2>
+          <p class="pricing-note">Suggested monthly prices, not final. Checkout isn’t open and plan limits aren’t active yet.</p>
+        </div>
+        <form class="fit" data-fit hidden>
+          <label for="fit-accounts"><span>Accounts you run <output for="fit-accounts" data-out="accounts">{start.accounts}</output></span>
+            <input type="range" id="fit-accounts" name="accounts" min="1" max="40" value={start.accounts} />
+          </label>
+          <label for="fit-clips"><span>Original clips a month <output for="fit-clips" data-out="clips">{start.clips}</output></span>
+            <input type="range" id="fit-clips" name="clips" min="5" max="600" step="5" value={start.clips} />
+          </label>
+          <p data-verdict aria-live="polite"><b>{fitting.name}</b> has room for that.</p>
+        </form>
+      </div>
+
+      <ul class="plans">
+        {plans.map((p) => (
+          <li class:list={["plan", p === fitting && "fits"]} data-plan={p.name} data-accounts={p.accounts} data-clips={p.clips}>
+            <h3>{p.name}</h3>
+            <p class="plan-price"><b>${p.price}</b> a month</p>
+            <p class="plan-line">{p.line}</p>
+            <span class="flock" aria-hidden="true">{Array.from({ length: p.accounts }, (_, i) => (<i class:list={[i < start.accounts && "lit"]}></i>))}</span>
+            <dl>
+              <div><dt>connected accounts</dt><dd>{p.accounts}</dd></div>
+              <div><dt>original clips a month</dt><dd>{p.clips}</dd></div>
+            </dl>
+            {p.price === 0
+              ? <a href="/auth/signup" class="btn btn-ink">Create account</a>
+              : <p class="plan-state"><Icon name="clock" size={16} />Not on sale yet</p>}
+          </li>
+        ))}
+      </ul>
+
+      <div class="pricing-foot">
+        <div>
+          <h3>Metered separately</h3>
+          <p>X usage and heavy AI processing cost more to run, so they would sit outside these prices. No rates are set, and AI processing isn’t in the app today.</p>
+        </div>
+        <div>
+          <h3>Same posting rules on every plan</h3>
+          <p>Up to {YOUTUBE_CHANNELS_PER_CLIP} YouTube channels per clip and one original on each other network. Eligible Facebook Pages can also crosspost.</p>
+        </div>
+      </div>
+    </section>
+
     <!-- FAQ -->
     <section id="faq" class="wrap faqs">
       <h2>Before you hit publish.</h2>
@@ -218,6 +279,7 @@ const words = ["he", "really", "said", "no"];
       <p>© 2026 · Built for the ones still grinding</p>
       <div>
         <a href="#how">How</a>
+        <a href="#pricing">Pricing</a>
         <a href="/privacy">Privacy</a>
         <a href="#faq">FAQ</a>
         <a href="/dashboard">Dashboard</a>

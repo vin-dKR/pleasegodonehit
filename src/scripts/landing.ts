@@ -53,3 +53,35 @@ if (altar && !still && window.matchMedia("(hover: hover)").matches) {
 
 // Sample account rows can be picked, so the halo explains itself.
 for (const row of document.querySelectorAll<HTMLElement>("[data-demo]")) row.addEventListener("click", () => row.classList.toggle("on"));
+
+// Plan finder: slide to your numbers and the halo moves to the first plan with
+// room for both. Each little clip on a card is one account slot.
+const fit = document.querySelector<HTMLFormElement>("[data-fit]");
+if (fit) {
+  const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-plan]"));
+  const verdict = fit.querySelector<HTMLElement>("[data-verdict]")!;
+  const sliders = Array.from(fit.querySelectorAll<HTMLInputElement>("input"));
+  const update = () => {
+    const want: Record<string, number> = {};
+    for (const s of sliders) {
+      want[s.name] = s.valueAsNumber;
+      s.style.setProperty("--at", String((s.valueAsNumber - Number(s.min)) / (Number(s.max) - Number(s.min))));
+      fit.querySelector(`[data-out="${s.name}"]`)!.textContent = s.value;
+    }
+    const { accounts = 0, clips = 0 } = want;
+    const room = (card: HTMLElement) => Number(card.dataset.accounts) >= accounts && Number(card.dataset.clips) >= clips;
+    const match = cards.find(room);
+    for (const card of cards) {
+      card.classList.toggle("fits", card === match);
+      card.classList.toggle("small", !room(card));
+      card.querySelectorAll(".flock i").forEach((slot, i) => slot.classList.toggle("lit", i < accounts));
+    }
+    const name = verdict.querySelector("b")!;
+    // Only touch the live region when the answer changes.
+    if (match && name.textContent !== match.dataset.plan) name.textContent = match.dataset.plan!;
+  };
+  fit.hidden = false;
+  fit.addEventListener("input", update);
+  fit.addEventListener("submit", (e) => e.preventDefault());
+  update();
+}

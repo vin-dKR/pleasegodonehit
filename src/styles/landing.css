@@ -124,6 +124,56 @@
   .outcome { display: flex; align-items: center; gap: 12px; padding: 13px; border-radius: 15px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
   .outcome b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14.5px; }
 
+  /* ── Pricing ── */
+  .pricing { padding-block: clamp(64px, 9vw, 120px) clamp(20px, 3vw, 40px); }
+  .pricing-top { display: grid; align-items: end; gap: 34px clamp(32px, 6vw, 96px); }
+  .pricing-note { max-width: 44ch; margin-top: 20px; color: var(--muted); font-size: 17px; text-wrap: pretty; }
+  .fit { display: grid; gap: 16px; }
+  .fit label { display: grid; gap: 4px; }
+  .fit label > span { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; font-weight: 550; }
+  .fit output { font-family: var(--font-display); font-stretch: 80%; font-weight: 800; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .fit input { --at: 0.2; appearance: none; width: 100%; height: 34px; margin: 0; background: none; cursor: grab; }
+  .fit input:active { cursor: grabbing; }
+  .fit input:focus-visible { border-radius: 10px; }
+  .fit input::-webkit-slider-runnable-track { height: 8px; border-radius: 9px; background: linear-gradient(90deg, var(--sky-fill) calc(var(--at) * 100%), var(--line-strong) 0); }
+  .fit input::-moz-range-track { height: 8px; border-radius: 9px; background: linear-gradient(90deg, var(--sky-fill) calc(var(--at) * 100%), var(--line-strong) 0); }
+  /* The thumb is a clip, like everything else you drag here. */
+  .fit input::-webkit-slider-thumb { appearance: none; width: 20px; height: 32px; margin-top: -12px; border-radius: 6px; background: var(--text); box-shadow: 0 0 0 3px var(--bg), var(--shadow-2); transition: transform var(--mid) var(--spring); }
+  .fit input::-moz-range-thumb { width: 20px; height: 32px; border: 0; border-radius: 6px; background: var(--text); box-shadow: 0 0 0 3px var(--bg); }
+  .fit input:hover::-webkit-slider-thumb { transform: scale(1.08); }
+  .fit input:active::-webkit-slider-thumb { transform: scale(0.94) rotate(-3deg); }
+  .fit > p { color: var(--muted); }
+  .fit > p b { color: var(--text); font-weight: 650; }
+
+  .plans { display: grid; gap: 34px; margin-top: clamp(48px, 5vw, 72px); }
+  .plan { position: relative; display: grid; align-content: start; gap: 6px; padding: 24px; border-radius: 26px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), var(--edge); transition: background-color var(--mid), box-shadow var(--mid), transform var(--slow) var(--spring); }
+  .plan::before { content: ""; position: absolute; left: 50%; top: -17px; width: 104px; height: 27px; margin-left: -52px; border: 5.5px solid var(--halo-line); border-radius: 50%; opacity: 0; transform: translateY(-22px) scale(0.7); transition: opacity var(--fast), transform var(--slow) var(--spring); pointer-events: none; }
+  .plan.fits { background: color-mix(in srgb, var(--sky-fill) 13%, var(--surface)); box-shadow: inset 0 0 0 2px var(--sky-fill); }
+  .plan.fits::before { opacity: 1; transform: none; }
+  .plan h3 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  .plan-price { display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 15px; }
+  .plan-price b { color: var(--text); font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font-size: 76px; line-height: 0.95; letter-spacing: -0.02em; }
+  .plan-line { color: var(--muted); font-size: 15px; text-wrap: pretty; }
+  /* Rows of ten, so plans compare like a chart. */
+  .flock { display: grid; grid-template-columns: repeat(10, minmax(0, 17px)); align-content: end; gap: 5px; padding: 18px 0 16px; }
+  .flock i { height: 25px; border-radius: 4.5px; background: color-mix(in srgb, var(--text) 13%, transparent); transition: background-color var(--mid), transform var(--slow) var(--spring); }
+  .flock i.lit { background: var(--halo-line); }
+  .plan.fits .flock i.lit { transform: translateY(-2px); }
+  .plan.small .flock i.lit { background: color-mix(in srgb, var(--text) 32%, transparent); }
+  .plan dl { display: grid; margin-bottom: 18px; border-top: 1px solid var(--line-strong); }
+  .plan dl > div { display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-strong); }
+  .plan dt { color: var(--muted); font-size: 14.5px; line-height: 1.25; }
+  .plan dd { min-width: 46px; font-family: var(--font-display); font-stretch: 80%; font-weight: 800; font-size: 25px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .plan-state { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: var(--r-m); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 14px; font-weight: 550; }
+  .pricing-foot { display: grid; gap: 26px clamp(32px, 6vw, 96px); margin-top: 44px; }
+  .pricing-foot h3 { font-size: 17px; font-weight: 650; }
+  .pricing-foot p { max-width: 56ch; margin-top: 5px; color: var(--muted); text-wrap: pretty; }
+  @media (min-width: 620px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; } .pricing-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 860px) { .pricing-top { grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr); } }
+  @media (min-width: 620px) { .plan { grid-row: span 6; grid-template-rows: subgrid; } .plans { row-gap: 0; } .plan { margin-bottom: 34px; } }
+  @media (min-width: 1060px) { .plans { grid-template-columns: repeat(4, minmax(0, 1fr)); } .plan { margin-bottom: 0; } }
+  @media (max-width: 619px) { .plan-price b { font-size: 60px; } .plan dl { grid-template-columns: 1fr 1fr; gap: 0 14px; } .plan dl > div { align-items: baseline; flex-direction: column-reverse; gap: 2px; } }
+
   /* ── FAQ ── */
   .faqs { display: grid; gap: 34px; padding-block: clamp(64px, 9vw, 120px); }
   @media (min-width: 900px) { .faqs { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); } }

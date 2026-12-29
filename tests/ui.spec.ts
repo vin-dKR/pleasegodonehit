@@ -636,6 +636,47 @@ for (const width of [1366, 390]) {
       expect(errors).toEqual([]);
     });
 
+    test("suggested pricing shows the exact plans, never sells them and finds the right fit", async ({page}) => {
+      const {errors} = await mount(page,fixture());
+      await page.goto(origin);
+      const plans = page.locator("#pricing [data-plan]");
+      const shown = await plans.evaluateAll(cards => cards.map(card => [
+        card.querySelector("h3")!.textContent, card.querySelector(".plan-price b")!.textContent,
+        ...Array.from(card.querySelectorAll("dl > div"), row => row.querySelector("dd")!.textContent + " " + row.querySelector("dt")!.textContent),
+        card.querySelectorAll(".flock i").length,
+      ]));
+      expect(shown).toEqual([
+        ["Free", "$0", "2 connected accounts", "5 original clips a month", 2],
+        ["Creator", "$12", "5 connected accounts", "60 original clips a month", 5],
+        ["Clipper Pro", "$29", "15 connected accounts", "200 original clips a month", 15],
+        ["Agency", "$79", "40 connected accounts", "600 original clips a month", 40],
+      ]);
+      await expect(page.locator("#pricing")).toContainText("Checkout isn’t open and plan limits aren’t active yet.");
+      await expect(page.locator("#pricing")).toContainText("No rates are set");
+      expect(await page.locator("body").innerText()).not.toMatch(/unlimited/i);
+      // Only the free plan has an action. Nothing on a paid plan can be bought.
+      for (const name of ["Creator","Clipper Pro","Agency"]) {
+        const plan = page.locator(`[data-plan="${name}"]`);
+        await expect(plan.locator("a, button")).toHaveCount(0);
+        await expect(plan).toContainText("Not on sale yet");
+      }
+      await expect(page.locator('[data-plan="Free"] a')).toHaveAttribute("href","/auth/signup");
+
+      const verdict = page.locator("[data-verdict]");
+      await expect(verdict).toHaveText("Clipper Pro has room for that.");
+      for (const [accounts, clips, name] of [
+        [2,5,"Free"], [3,5,"Creator"], [5,60,"Creator"], [5,65,"Clipper Pro"], [15,200,"Clipper Pro"],
+        [16,200,"Agency"], [1,205,"Agency"], [40,600,"Agency"],
+      ] as const) {
+        await page.getByRole("slider",{name:/Accounts you run/}).fill(String(accounts));
+        await page.getByRole("slider",{name:/Original clips a month/}).fill(String(clips));
+        await expect(verdict).toHaveText(name + " has room for that.");
+        await expect(page.locator("[data-plan].fits")).toHaveCount(1);
+        await expect(page.locator("[data-plan].fits")).toHaveAttribute("data-plan",name);
+      }
+      expect(errors).toEqual([]);
+    });
+
     test("live mode requires approval before D1 queues three YouTube uploads with independent fixture results", async ({page}) => {
       const {errors} = await mount(page,fixture());
       const ws = crypto.randomUUID();
