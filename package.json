@@ -6,25 +6,43 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "wrangler pages dev ./dist",
+    "preview": "wrangler pages dev ./dist --port 4321",
     "astro": "astro",
     "typecheck": "astro check",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply pleasegodonehit --local",
     "db:migrate:remote": "wrangler d1 migrations apply pleasegodonehit --remote",
-    "deploy": "astro build && wrangler pages deploy ./dist"
+    "deploy": "astro build && wrangler pages deploy ./dist",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "worker:dev": "wrangler dev --config wrangler.worker.toml",
+    "worker:check": "wrangler deploy --dry-run --config wrangler.worker.toml",
+    "test:ui": "playwright test tests/ui.spec.ts --workers=1 --output=.astro/playwright-results",
+    "setup:local": "node scripts/init-local.mjs",
+    "test:cloudflare": "PGOH_TEST_R2=1 node --import tsx --test tests/storage.test.ts",
+    "preview:media": "node scripts/preview-media.mjs",
+    "prelive:youtube": "npm run build",
+    "live:youtube": "node scripts/live-youtube.mjs",
+    "pretest:cloudflare": "npm run build"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.0",
+    "@workos-inc/node": "^12.6.0",
     "astro": "^5.13.0",
-    "drizzle-orm": "^0.44.2"
+    "aws4fetch": "^1.0.20",
+    "drizzle-orm": "^0.44.2",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@cloudflare/workers-types": "^5.20260804.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.11",
+    "@types/node": "^24.19.5",
     "drizzle-kit": "^0.31.4",
+    "esbuild": "0.27.7",
+    "miniflare": "5.20260730.0-alpha",
     "tailwindcss": "^4.1.11",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.2",
     "wrangler": "^4.28.0"
   }

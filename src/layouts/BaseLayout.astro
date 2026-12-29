@@ -5,12 +5,14 @@ import "../styles/global.css";
 interface Props {
   title: string;
   description?: string;
+  theme?: string;
 }
-const { title, description } = Astro.props;
+const { title, description, theme } = Astro.props;
+const fonts = "https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap";
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme={theme || "dark"} data-account-theme={theme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -26,13 +28,13 @@ const { title, description } = Astro.props;
     <meta name="twitter:card" content="summary" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Let the dashboard and its controls paint even when the font CDN is slow. -->
+    <link href={fonts} rel="stylesheet" media="print" onload="this.setAttribute('media','all')" />
+    <noscript><link href={fonts} rel="stylesheet" /></noscript>
     <!-- Apply saved theme before first paint to avoid a flash. -->
     <script is:inline>
       (function () {
+        if (document.documentElement.dataset.accountTheme) return;
         try {
           var t = localStorage.getItem("pgoh-theme") || "dark";
           document.documentElement.dataset.theme = t;

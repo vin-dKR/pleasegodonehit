@@ -1,5 +1,5 @@
 // Landing page enhancements: scrolled nav, mobile menu, section spy, scroll
-// reveals, count-up stats, and mouse-tracking card spotlights. Everything here
+// reveals and mouse-tracking card spotlights. Everything here
 // is progressive enhancement — the page reads fine without it.
 
 export {}; // module scope — keeps these top-level names out of the global scope
@@ -67,51 +67,7 @@ if (REDUCED) {
   for (const el of revealEls) io.observe(el);
 }
 
-// --- 5. Count-up stats (server renders the final value as the fallback) ---
-function formatCount(v: number, fmt: string): string {
-  if (fmt === "compact") {
-    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-    if (v >= 1_000) return `${(v / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
-    return String(Math.round(v));
-  }
-  return Math.round(v).toLocaleString("en-US");
-}
-
-function animateCount(el: HTMLElement): void {
-  const target = Number(el.dataset.count ?? "0");
-  if (!Number.isFinite(target)) return;
-  const fmt = el.dataset.countFormat ?? "comma";
-  const suffix = el.dataset.countSuffix ?? "";
-  const duration = 1300;
-  const t0 = performance.now();
-  const frame = (t: number): void => {
-    const p = Math.min(1, (t - t0) / duration);
-    const eased = 1 - Math.pow(1 - p, 3);
-    el.textContent = `${formatCount(target * eased, fmt)}${suffix}`;
-    if (p < 1) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-
-const countEls = Array.from(document.querySelectorAll<HTMLElement>("[data-count]"));
-if (!REDUCED && countEls.length > 0) {
-  const seen = new WeakSet<Element>();
-  const counter = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting && !seen.has(e.target)) {
-          seen.add(e.target);
-          animateCount(e.target as HTMLElement);
-          counter.unobserve(e.target);
-        }
-      }
-    },
-    { threshold: 0.5 },
-  );
-  for (const el of countEls) counter.observe(el);
-}
-
-// --- 6. Mouse-tracking spotlight on .spot cards ---
+// --- 5. Mouse-tracking spotlight on .spot cards ---
 for (const el of document.querySelectorAll<HTMLElement>(".spot")) {
   el.addEventListener("pointermove", (e) => {
     const r = el.getBoundingClientRect();

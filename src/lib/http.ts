@@ -1,29 +1,31 @@
-// Small edge helpers so endpoints only shape responses, never build them by hand.
+import type { APIContext, APIRoute } from "astro";
+import { ZodError } from "zod";
+import { ProviderError } from "./providers/shared";
 
-export function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-}
-
-// Typed JSON error — never leaks stack traces.
-export function jsonError(message: string, status: number): Response {
-  return json({ error: message }, status);
-}
-
-// Guard a protected entry point against the admin secret (header or ?secret=).
-export function assertAuthorized(request: Request, secret: string): void {
-  const url = new URL(request.url);
-  const provided = request.headers.get("x-admin-secret") ?? url.searchParams.get("secret") ?? "";
-  if (!secret || provided !== secret) {
-    throw new UnauthorizedError();
+export class Problem extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
   }
 }
-
-export class UnauthorizedError extends Error {
-  constructor() {
-    super("unauthorized");
-    this.name = "UnauthorizedError";
-  }
+export function requireValue(condition: unknown, message: string, status = 400): asserts condition {
+  if (!condition) throw new Problem(message, status);
+}
+export function jsonError(error: string, status: number) {
+  return Response.json({ error }, { status });
+}
+export function endpoint(fn: (ctx: APIContext, env: Env, workspace: string) => Promise<unknown>): APIRoute {
+  return async (ctx) => {
+    try {
+      return Response.json(await fn(ctx, ctx.locals.runtime.env, ctx.locals.user.workspaceId));
+    } catch (e) {
+      if (e instanceof Problem) return jsonError(e.message, e.status);
+      if (e instanceof ProviderError) return jsonError(e.message, 409);
+      if (e instanceof ZodError || e instanceof SyntaxError)
+        return jsonError("Check the submitted fields.", 400);
+      return jsonError("Could not finish this request. Check the dashboard before retrying.", 503);
+    }
+  };
 }

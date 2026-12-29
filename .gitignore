@@ -8,9 +8,15 @@ dist/
 # cloudflare / wrangler local state
 .wrangler/
 .dev.vars
+client_secret_*.json
 
 # misc
 .DS_Store
 *.log
 .env
 .env.*
+
+.dev.vars.*
+!.dev.vars.example
+/test-results/
+/playwright-report/
