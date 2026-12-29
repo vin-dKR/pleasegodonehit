@@ -1,0 +1,15 @@
+---
+// Brand lockups. "lockup" is the face and the two-line name for navigation,
+// "face" is the face alone for square spaces, "name" is the one-line lettering.
+import { CAST, lineSvg, mascotSvg, stackSvg } from "../scripts/brand";
+interface Props {
+  as?: "lockup" | "face" | "name";
+  size?: number;
+}
+const { as = "lockup", size = 44 }: Props = Astro.props;
+const simple = size < 38;
+---
+<span class:list={["logo", "logo-" + as]} style={as === "name" ? undefined : `--m:${size}px`}>
+  {as !== "name" && <span class="masc" data-reel data-simple={simple ? "" : undefined} aria-hidden="true"><Fragment set:html={mascotSvg(CAST.logo, { tile: true, simple })} /></span>}
+  {as !== "face" && <span class="letters"><Fragment set:html={as === "name" ? lineSvg() : stackSvg()} /></span>}
+</span>

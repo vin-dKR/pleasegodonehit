@@ -1,0 +1,14 @@
+---
+// Network tile: brand mark on the brand color. The label is for screen readers
+// and tooltips, so color is never the only cue.
+import { networkMarkup } from "../scripts/icons";
+interface Props {
+  name: string;
+  label?: string;
+  size?: number;
+}
+const { name, label, size = 22 } = Astro.props;
+---
+<span class="net" data-net={name} style={`--s:${size}px`} title={label} aria-hidden={label ? undefined : "true"} role={label ? "img" : undefined} aria-label={label}>
+  <Fragment set:html={networkMarkup(name, Math.round(size * 0.56))} />
+</span>

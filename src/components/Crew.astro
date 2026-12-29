@@ -1,0 +1,19 @@
+---
+// One of the crew, full body, standing on its own bottom edge. This renders a
+// still. scripts/brand/motion.ts brings it to life, unless the visitor prefers
+// less motion.
+import type { MascotName } from "../scripts/brand";
+import { crewSvg, type Pose } from "../scripts/brand/cast";
+interface Props {
+  name: MascotName;
+  size?: number;
+  pose?: Partial<Pose>;
+  /** Asleep until someone comes close. */
+  sleepy?: boolean;
+  /** Makes an entrance, so the still waits for the script before showing. */
+  enters?: boolean;
+  class?: string;
+}
+const { name, size, pose, sleepy, enters, class: css } = Astro.props;
+---
+<span class:list={["crew", css]} data-crew={name} data-sleepy={sleepy ? "" : undefined} data-enters={enters ? "" : undefined} style={size ? `--m:${size}px` : undefined} aria-hidden="true"><Fragment set:html={crewSvg(name, sleepy ? { lidL: 1, lidR: 1, ...pose } : pose)} /></span>
