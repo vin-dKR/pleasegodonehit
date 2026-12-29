@@ -1,40 +1,51 @@
 # Brand
 
-The mascot and lettering are drawn in code, in `src/scripts/brand/`. Nothing is traced or licensed.
+The crew, their portraits and the lettering are drawn in code, in `src/scripts/brand/`. Nothing is traced or licensed.
 
-## Status
+## The crew
 
-The direction is **not final**. `src/scripts/brand/index.ts` holds the current default: the Hope mascot, Block lettering, shown in an app tile. Five mascots and three letterings are available to compare.
+Five characters, all kept, each with a job. `CAST` in `src/scripts/brand/index.ts` is the single list of who works where.
 
-| Mascot | Idea |
-| --- | --- |
-| Hope | A 1, praying, with one eye open to check the views |
-| One | The one hit itself, looking up |
-| Snip | Living scissors. The finger loops are its eyes |
-| Lucky | A lucky rabbit with scissor blades for ears |
-| Dove | A carrier dove whose beak makes the cut |
+| Character | Idea | Works in |
+| --- | --- | --- |
+| Hope | A 1, praying, with one eye open to check the views | Menu logo, empty library, empty search, setup page |
+| One | The one hit itself, looking up | Hero |
+| Snip | Living scissors. The finger loops are its eyes | Upload box, dragging a file in, the upload bar |
+| Lucky | A lucky rabbit with scissor blades for ears | Pricing, closing section, empty calendar |
+| Dove | A carrier dove whose beak makes the cut | Browser tab, home screen, footer, accepted drops, empty accounts, page not found |
 
-## Compare on real pages
+All five meet on the stage in the "Meet your good-luck crew" section, where visitors can throw them around.
 
-Set `PUBLIC_BRAND_LAB=1` when building or running the dev server. A "Logo lab" dock appears on every page and swaps the mascot, lettering and tile live. Normal builds and deploys do not set the variable, so visitors never see it.
+## How they move
 
-```sh
-PUBLIC_BRAND_LAB=1 npm run dev
-```
+There is no animation library. `motion.ts` draws each character on its own small canvas.
 
-## After choosing
+- **Poses.** `cast.ts` draws a character from a set of numbers: squash, lean, arms, ears, eyelids and so on.
+- **Moves.** `clips.ts` changes those numbers over time. Every move winds up, goes, overshoots and settles.
+- **Follow-through.** Springs add what lags behind: ears, tail, lean, eyes.
+- **Motion blur.** Fast frames are drawn up to 20 times between the last position and the new one, then averaged, like a camera shutter. A slow device gets fewer.
+- **Stage.** `../playpen.ts` adds gravity, bounces and collisions.
+- **Menu logo.** `reel.ts` spins all five faces like a slot machine and always lands on Hope.
 
-1. Set the choice in `src/scripts/brand/index.ts`.
-2. Run `npx tsx scripts/brand-assets.ts` to rewrite `public/favicon.svg`, `public/apple-touch-icon.png` and `public/brand/`.
-3. Delete `components/BrandLab.astro`, `scripts/brand/lab.ts` and the unused drawings.
+`<Crew name="one" />` renders a still on the server. A script brings it to life with `bringToLife(host)`, or `whenSeen(host)` to wait until it is on screen.
 
-## Using it
+## Rules
 
-- The mascot looks up by default. Moods: `hope`, `wow` for success, `sleep` for quiet screens, `oops` for errors.
-- `free` mascots are cut flat at the bottom so they can perch on an edge. Never float one in space.
-- Yellow is for the mascot, Review, Publish and "this one". Blue is for anything interactive.
-- Below about 40px use `simple`, which drops fine lines.
-- White bodies cool down on light surfaces by themselves. Do not recolor them by hand.
+- Characters stand on something: a card, a letter, a bar. Never float one in space.
+- They react to something real: a landing, a match, an upload, an accepted drop. One character per scene, except on the stage.
+- Text and buttons never wait for a character.
+- **Everyone can stop them.** The eye button lets the crew nap, on every page, and the choice is kept. Visitors who prefer reduced motion get stills and no button. Without JavaScript the stills are in the page.
+- Nothing is drawn for characters that are off screen or asleep. They doze off after 25 seconds without input.
+- Yellow is for the crew, Review, Publish and "this one". Blue is for anything interactive.
+- White fur cools down on light surfaces through the `--fur-*` colors in `base.css`. Do not recolor it by hand.
+- Use the `simple` portrait below about 40px. It has a bigger eye and beak so a browser tab stays readable.
+
+## Changing something
+
+- **Who works where:** edit `CAST`. Entrances live with the page that owns them: `landing.ts`, `site.ts` for the footer and page not found, `polish.ts` for the dashboard. Dove's entrances fly, so another name there needs a different entrance.
+- **A drawing or the browser tab icon:** edit it, then run `npx tsx scripts/brand-assets.ts` to rewrite `public/favicon.svg`, `public/apple-touch-icon.png` and `public/brand/`.
+
+Two other lettering styles and the logo comparison dock were removed once the crew was chosen. They are in commit `64aea67`.
 
 ## Stills
 

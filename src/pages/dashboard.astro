@@ -4,8 +4,10 @@ import ThemeToggle from "../components/ThemeToggle.astro";
 import EmptyState from "../components/EmptyState.astro";
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
-import Mascot from "../components/Mascot.astro";
+import Crew from "../components/Crew.astro";
+import NapToggle from "../components/NapToggle.astro";
 import { YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+import { CAST } from "../scripts/brand";
 import type { IconName } from "../scripts/icons";
 const { email } = Astro.locals.user;
 // Only the public workspace projection is sent to this authenticated page.
@@ -43,6 +45,7 @@ const screenTitles: Record<string, string> = {
           </button>
         ))}
       </nav>
+      <NapToggle />
       <ThemeToggle />
       <button data-profile class="me" aria-label="Settings and sign out" title={email}>{email.slice(0, 1).toUpperCase()}</button>
     </aside>
@@ -82,7 +85,7 @@ const screenTitles: Record<string, string> = {
           <div class="stage-column">
             <button id="dropzone" class="dropzone" disabled>
               <span class="slot-fan" aria-hidden="true">
-                <Mascot class="perch" />
+                <Crew name={CAST.upload} class="perch" enters />
                 <span class="slot-side l"></span><span class="slot-side r"></span>
                 <span class="slot-front"><Icon name="plus" size={30} /></span>
               </span>
@@ -99,7 +102,7 @@ const screenTitles: Record<string, string> = {
               <div class="uploading-info">
                 <p class="uploading-percent"><span id="upload-percent">0</span><small>%</small></p>
                 <strong id="upload-name"></strong>
-                <div class="ride"><Mascot class="rider" /><progress id="progress" max="100" value="0" aria-label="Upload progress"></progress></div>
+                <div class="ride"><Crew name={CAST.upload} class="rider" /><progress id="progress" max="100" value="0" aria-label="Upload progress"></progress></div>
                 <p id="upload-status" class="hint" role="status"></p>
                 <button id="abort" class="chip">Cancel upload</button>
               </div>
@@ -198,7 +201,7 @@ const screenTitles: Record<string, string> = {
         </div>
         <div id="connections"></div>
         <div id="first-account" hidden>
-          <EmptyState title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
+          <EmptyState who={CAST.accounts} title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
           <div id="first-providers" class="provider-list narrow"></div>
         </div>
       </section>
@@ -224,7 +227,7 @@ const screenTitles: Record<string, string> = {
           </label>
           <div id="clips" class="wall"></div>
           <div id="empty-library" hidden>
-            <EmptyState title="Your library is empty" body="Upload your next banger to start a private draft.">
+            <EmptyState who={CAST.library} title="Your library is empty" body="Upload your next banger to start a private draft.">
               <button data-go="upload" class="btn btn-ink mt-5">Upload a clip</button>
             </EmptyState>
           </div>
@@ -254,7 +257,7 @@ const screenTitles: Record<string, string> = {
         <div id="day-strip" class="day-strip" role="group" aria-label="Jump to a day"></div>
         <div id="agenda" class="agenda"></div>
         <div id="empty-calendar" hidden>
-          <EmptyState mood="sleep" title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." />
+          <EmptyState who={CAST.calendar} sleepy title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." />
         </div>
         <button class="btn btn-quiet more" data-more-jobs hidden>Load more dates</button>
       </section>
@@ -273,7 +276,7 @@ const screenTitles: Record<string, string> = {
 
   <!-- Drop anywhere on the upload screen -->
   <div id="drop-veil" class="drop-veil" aria-hidden="true" hidden>
-    <Mascot mood="wow" size={190} />
+    <Crew name={CAST.upload} size={210} pose={{ open: 22, star: 1 }} />
     <span class="drop-title">Let it go</span>
   </div>
 
@@ -284,6 +287,7 @@ const screenTitles: Record<string, string> = {
     </div>
     <p class="profile-email"><span class="me" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span><span>{email}</span></p>
     <p class="hint">We store private clips, draft details, encrypted social permissions and publishing history. Manage individual connections in Accounts. Read our <a href="/privacy">privacy notice</a>.</p>
+    <NapToggle label class="btn btn-quiet wide mt-5" />
     <form method="post" action="/auth/logout" id="logout">
       <button class="btn btn-ink wide">Sign out</button>
     </form>

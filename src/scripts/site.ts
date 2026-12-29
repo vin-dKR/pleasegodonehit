@@ -1,6 +1,8 @@
-// Public page chrome: solid nav after scrolling, mobile menu, section spy.
-// Everything here is progressive enhancement.
-export {};
+// Public page chrome: solid nav after scrolling, mobile menu, section spy, and
+// the crew that lives on every page. Everything here is progressive enhancement.
+import { hop, line, smooth } from "./brand/clips";
+import { bringToLife, canMove, onArrival } from "./brand/motion";
+import { ripple, spinLogo } from "./brand/reel";
 
 const nav = document.querySelector<HTMLElement>(".site-nav");
 const onScroll = () => nav?.classList.toggle("scrolled", window.scrollY > 24);
@@ -26,28 +28,53 @@ document.addEventListener("click", (e) => {
   if (menu?.classList.contains("open") && e.target instanceof Node && !nav?.contains(e.target)) setMenu(false);
 });
 
-// Free-standing mascots glance toward the pointer, then go back to looking up.
-if (matchMedia("(hover: hover)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  let queued = false;
-  addEventListener("pointermove", (e) => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      for (const mascot of document.querySelectorAll<HTMLElement>('.masc[data-masc="free"]')) {
-        const box = mascot.getBoundingClientRect();
-        if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
-        const x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height * 0.4, far = Math.hypot(x, y) || 1;
-        const pull = Math.min(1, far / 160);
-        mascot.style.setProperty("--lx", (x / far * 2.4 * pull).toFixed(2));
-        mascot.style.setProperty("--ly", (y / far * 2.4 * pull + (y > 0 ? 1.4 * pull : 0)).toFixed(2));
-      }
-    });
-  }, { passive: true });
-  document.documentElement.addEventListener("pointerleave", () => {
-    for (const mascot of document.querySelectorAll<HTMLElement>('.masc[data-masc="free"]')) { mascot.style.removeProperty("--lx"); mascot.style.removeProperty("--ly"); }
+// ── The crew on every public page ──────────────────────────────────────────
+// Dove swoops across the footer and lands on the name.
+const mark = document.querySelector<HTMLElement>(".foot-mark");
+const dove = bringToLife(mark?.querySelector<HTMLElement>(".crew") ?? null, { poke: false });
+if (mark && dove) {
+  const letters = mark.querySelector(".letters");
+  const land = () => {
+    dove.faceTo(1);
+    ripple(letters, 0.84, 9);
+  };
+  dove.put(-9999, 0);
+  onArrival(mark, async () => {
+    const away = dove.host.getBoundingClientRect().left + dove.size * 1.4, s = dove.size;
+    dove.put(-away, -s * 1.5);
+    dove.faceTo(-1, true);
+    await dove.fly([{ x: -away * 0.62, y: -s * 0.75 }, { x: -away * 0.3, y: -s * 1.45 }, { x: -s * 0.5, y: -s * 0.72 }, { x: 0, y: 0 }], Math.min(2.2, 1.1 + away / 1400));
+    land();
+  }, 0.5);
+  // Poke it and it takes a lap.
+  dove.host.addEventListener("click", async () => {
+    if (dove.busy) return;
+    const s = dove.size;
+    await dove.fly([{ x: -s * 0.9, y: -s * 0.9 }, { x: -s * 0.2, y: -s * 1.7 }, { x: s * 0.5, y: -s * 0.9 }, { x: 0, y: 0 }], 1.5, smooth);
+    land();
   });
 }
+// Dove misses the landing on the not-found page. Hope waits on setup.
+const solo = document.querySelector<HTMLElement>(".solo-card > .crew"), waiting = bringToLife(solo);
+if (waiting && solo?.hasAttribute("data-enters")) {
+  const s = waiting.size, away = solo.getBoundingClientRect().left + s * 1.5;
+  waiting.fidgets = ["dizzy", "look", "oops"];
+  waiting.put(-away, -s * 1.2);
+  waiting.faceTo(-1, true);
+  window.setTimeout(async () => {
+    await waiting.fly([{ x: -away * 0.5, y: -s * 0.8 }, { x: -s * 0.4, y: -s * 0.9 }, { x: 0, y: 0 }], 1.3, t => t);
+    waiting.faceTo(1);
+    await waiting.play({ ...hop(26, { spin: [[0.17, 0], [0.55, 360, line], [0.6, 360]] }) });
+    void waiting.play("dizzy");
+  }, 450);
+}
+// The logo gives one more turn when the bar changes into its solid form.
+let turned = 0;
+if (nav && canMove()) new MutationObserver(() => {
+  if (performance.now() - turned < 9000 || performance.now() < 3000) return;
+  turned = performance.now();
+  spinLogo();
+}).observe(nav, { attributes: true, attributeFilter: ["class"] });
 
 const spyLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-spy]"));
 const spy = new IntersectionObserver((entries) => {

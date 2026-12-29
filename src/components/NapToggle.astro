@@ -1,0 +1,35 @@
+---
+// Lets everyone stop the moving characters, on every page. The choice is kept.
+// Hidden when the device already asks for less motion, because nothing moves.
+import Icon from "./Icon.astro";
+interface Props {
+  label?: boolean;
+  class?: string;
+}
+const { label = false, class: css } = Astro.props;
+---
+<button type="button" data-nap hidden class:list={[label ? "nap-row" : "btn-icon nap", css]} aria-label={label ? undefined : "Let the crew nap"} title={label ? undefined : "Let the crew nap"}>
+  <span class="nap-eye"><span class="n-open"><Icon name="eye" size={label ? 20 : 19} /></span><span class="n-shut"><Icon name="nap" size={label ? 20 : 19} /></span></span>
+  {label && <span data-nap-label>Let the crew nap</span>}
+</button>
+<script>
+  import { canMove, isNapping, setNap } from "../scripts/brand/motion";
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-nap]"));
+  const paint = () => {
+    const text = isNapping() ? "Wake the crew" : "Let the crew nap";
+    for (const button of buttons) {
+      const label = button.querySelector("[data-nap-label]");
+      button.hidden = !canMove();
+      if (label) label.textContent = text;
+      else {
+        button.setAttribute("aria-label", text);
+        button.title = text;
+      }
+      button.classList.toggle("napping", isNapping());
+    }
+  };
+  for (const button of buttons) button.addEventListener("click", () => setNap(!isNapping()));
+  document.addEventListener("crew-nap", paint);
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", paint);
+  paint();
+</script>

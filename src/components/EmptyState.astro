@@ -1,17 +1,18 @@
 ---
-// Friendly empty state for dashboard screens with no data yet: the mascot waits
-// with you. Optional slot renders a CTA under the copy.
-import Mascot from "./Mascot.astro";
-import type { Mood } from "../scripts/brand";
+// Friendly empty state for dashboard screens with no data yet: one of the crew
+// waits with you. Optional slot renders a CTA under the copy.
+import Crew from "./Crew.astro";
+import type { MascotName } from "../scripts/brand";
 interface Props {
   title: string;
   body: string;
-  mood?: Mood;
+  who: MascotName;
+  sleepy?: boolean;
 }
-const { title, body, mood = "hope" } = Astro.props;
+const { title, body, who, sleepy } = Astro.props;
 ---
 <div class="empty">
-  <Mascot mood={mood} size={124} />
+  <Crew name={who} sleepy={sleepy} size={132} />
   <h3>{title}</h3>
   <p>{body}</p>
   <slot />

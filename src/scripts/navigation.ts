@@ -1,4 +1,5 @@
-import { mascotNode } from "./brand";
+import { CAST } from "./brand";
+import { bringToLife, canMove, crewNode, isNapping, setNap } from "./brand/motion";
 import type { IconName } from "./icons";
 import { all, append, el, icon } from "./workspace";
 
@@ -79,7 +80,8 @@ function highlight(index: number) {
 function renderPalette(): void {
   const q = paletteInput.value.trim().toLowerCase();
   const more = extras();
-  const pool = [...screens, ...more.filter(x => !x.group), ...chores, ...more.filter(x => x.group)];
+  const crew: PaletteItem[] = canMove() ? [{ label: isNapping() ? "Wake the crew" : "Let the crew nap", icon: isNapping() ? "eye" : "nap", run: () => setNap(!isNapping()) }] : [];
+  const pool = [...screens, ...more.filter(x => !x.group), ...chores, ...crew, ...more.filter(x => x.group)];
   // Clips only join in once you type, so the resting list stays short.
   paletteItems = (q ? pool.filter(it => it.label.toLowerCase().includes(q)) : pool.filter(it => it.group !== "Clips")).slice(0, 40);
   paletteList.replaceChildren();
@@ -105,8 +107,10 @@ function renderPalette(): void {
   });
   if (!paletteItems.length) {
     const none = el("div", "palette-none");
-    append(none, mascotNode({ mood: "oops" }), el("p", "", "Nothing matches. The algorithm giveth not."));
+    const worrier = crewNode(CAST.nothing, "", { brow: -1, mouth: -1 });
+    append(none, worrier, el("p", "", "Nothing matches. The algorithm giveth not."));
     append(paletteList, none);
+    void bringToLife(worrier)?.play("oops");
   }
   highlight(0);
 }

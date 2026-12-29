@@ -4,9 +4,9 @@ import { upload } from "./upload";
 import { ask } from "./ask";
 import { currentScreen, paletteSource, showScreen, startNavigation } from "./navigation";
 import { renderOptions, reviewRow, youtubeNotice, youtubeVisibilitySummary } from "./post-options";
-import { player, poster } from "./player";
+import { frame, player, poster } from "./player";
 import { ago, calm, clock, icon, network, slide, track } from "./workspace";
-import { celebrate, dropAnywhere, mock, readiness } from "./polish";
+import { celebrate, dropAnywhere, mock, oops, readiness, walk } from "./polish";
 import { drawCalendar, drawLibrary, drawResults, drawStats, libraryView, onLibraryChange, viewingJobs } from "./results";
 import {
   accountBrowser, indexAccounts, append, action, all, api, byId, bytes, el, hint, message, problem, report, timestamp, toast, zone,
@@ -325,6 +325,7 @@ async function sendFile(file: File) {
     byId<HTMLProgressElement>("progress").value = n;
     byId("upload-percent").textContent = String(Math.floor(n));
     byId("uploading").style.setProperty("--done", String(n / 100));
+    walk(n / 100);
     document.title = n >= 100 ? "Checking your clip…" : Math.floor(n) + "% · " + file.name;
     // A resumed file starts part way, so measure speed from the first reading.
     first ??= n;
@@ -354,6 +355,7 @@ async function sendFile(file: File) {
     toast("Clip verified. Your private draft is ready.");
   } catch (e) {
     message("upload-error", controller.signal.aborted ? "Upload cancelled." : problem(e));
+    oops();
   } finally {
     transfer = undefined;
     document.title = title;
@@ -378,7 +380,10 @@ input("video-file").onchange = () => {
 // Drop anywhere on the upload screen, not only on the target.
 dropAnywhere(() => currentScreen() === "upload" && !current && !transfer && !!workspace?.storage, files => {
   if (files.length === 1 && files[0]) void sendFile(files[0]);
-  else toast("Drop one clip at a time.", true);
+  else {
+    oops();
+    toast("Drop one clip at a time.", true);
+  }
 });
 button("abort").onclick = () => transfer?.abort();
 button("new-draft").onclick = () => openDraft().catch(report);
@@ -504,6 +509,7 @@ button("publish").onclick = async () => {
   const close = dialog("confirmation").querySelector<HTMLButtonElement>("[data-close]")!;
   button("publish").disabled = close.disabled = true;
   button("publish").classList.add("busy");
+  const {id} = confirmed;
   try {
     await api("distribute",confirmed);
     dialog("confirmation").close();
@@ -511,7 +517,7 @@ button("publish").onclick = async () => {
     byId<HTMLSelectElement>("job-filter").value = "";
     libraryView(true);
     showScreen("library");
-    celebrate();
+    void celebrate(frame(id));
     toast("Request accepted. Watch each result here.");
     await refreshResults().catch(report);
   } catch (e) {

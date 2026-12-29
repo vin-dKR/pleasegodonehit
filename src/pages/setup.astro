@@ -1,14 +1,15 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Mascot from "../components/Mascot.astro";
+import Crew from "../components/Crew.astro";
 import SiteNav from "../components/SiteNav.astro";
+import { CAST } from "../scripts/brand";
 ---
 <BaseLayout title="Sign-in setup — PleaseGodOneHit">
   <div class="site">
     <SiteNav tone="field" />
     <main id="main" class="solo on-field">
       <section class="solo-card">
-        <Mascot class="perch" />
+        <Crew name={CAST.setup} class="perch" />
         <h1>Sign-in needs setup</h1>
         <p>Sign-in and account creation are unavailable until the site owner configures AuthKit for this environment.</p>
         <p>If you run this site, finish the WorkOS setup in the project README and restart your app. Keep credentials in the environment’s secret settings.</p>

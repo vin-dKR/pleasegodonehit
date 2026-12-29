@@ -1,7 +1,8 @@
 ---
 // Shared footer: what the product is, where to go, and the full wordmark.
 import Logo from "./Logo.astro";
-import Mascot from "./Mascot.astro";
+import Crew from "./Crew.astro";
+import { CAST } from "../scripts/brand";
 interface Props {
   base?: string;
 }
@@ -29,7 +30,10 @@ const groups = [
       ))}
     </nav>
   </div>
-  <a href="/" class="foot-mark" aria-label="PleaseGodOneHit home"><Mascot class="perch" /><Logo as="name" /></a>
+  <div class="foot-mark">
+    <Crew name={CAST.footer} class="perch" enters />
+    <a href="/" aria-label="PleaseGodOneHit home"><Logo as="name" /></a>
+  </div>
   <div class="foot-end">
     <p>© 2026 PleaseGodOneHit</p>
     <p>You approve every post. Availability depends on provider approval and account eligibility.</p>

@@ -3,6 +3,7 @@
 // solid after scrolling. "solid" is for plain pages.
 import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
+import NapToggle from "./NapToggle.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 interface Props {
   tone?: "field" | "solid";
@@ -23,6 +24,7 @@ const links = [
     {links.map((l) => (<a href={`${base}#${l.id}`} data-spy={l.id}>{l.label}</a>))}
   </div>
   <div class="site-actions">
+    <NapToggle />
     <ThemeToggle />
     <a href="/auth/login" class="btn site-signin">Sign in</a>
     <button type="button" data-menu-btn class="btn-icon site-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
@@ -31,6 +33,7 @@ const links = [
   </div>
   <div id="mobile-menu" data-menu class="site-menu">
     {links.map((l) => (<a href={`${base}#${l.id}`}>{l.label}</a>))}
+    <NapToggle label />
     <a href="/auth/login" class="btn btn-ink btn-big">Sign in</a>
   </div>
 </nav>

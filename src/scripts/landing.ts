@@ -1,17 +1,81 @@
+import { bringToLife, isNapping, onArrival } from "./brand/motion";
 import { iconMarkup, type IconName } from "./icons";
+import "./playpen";
 
 // Landing page demos. Nothing here talks to a server: the practice drop is a
 // local simulation with sample accounts. Without JavaScript the same content
 // stays readable and its controls stay off.
 const one = <T extends HTMLElement>(sel: string, root: Element | Document = document) => root.querySelector(sel) as T;
 const many = <T extends HTMLElement>(sel: string, root: Element | Document = document) => Array.from(root.querySelectorAll(sel)) as T[];
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Each mascot has one small move: praying harder, snipping, hopping.
-const act = (mascot: HTMLElement) => {
-  mascot.classList.add("act");
-  window.setTimeout(() => mascot.classList.remove("act"), 700);
-};
-if (!still) window.setTimeout(() => { const mascot = document.querySelector<HTMLElement>(".pick .masc"); if (mascot) act(mascot); }, 1200);
+const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+/** Something heavy landed. Positive pushes the element down first, negative tosses it up. */
+const thump = (node: Element, by: number, delay = 0) => node.animate(
+  [0, by, by * -0.32, by * 0.1, 0].map((y, i) => ({ translate: `0 ${y}px`, offset: [0, 0.2, 0.52, 0.78, 1][i]!, easing: "cubic-bezier(.3,0,.4,1)" })),
+  { duration: 640, delay },
+);
+
+// ── Hero: One drops onto the picked clip, and the drop feels it ────────────
+const star = bringToLife(document.querySelector<HTMLElement>(".pick > .crew"));
+if (star) {
+  const pick = one(".pick"), row = many(".clip-row > .still");
+  const land = () => {
+    thump(pick, 13);
+    for (const still of row) thump(still, -9, 50 + Math.abs(still.getBoundingClientRect().left - pick.getBoundingClientRect().left) * 0.22);
+    many(".slip").forEach((slip, i) => thump(slip, -16, 90 + i * 70));
+  };
+  star.put(0, -1200);
+  window.setTimeout(async () => {
+    await star.drop(Math.max(520, star.host.getBoundingClientRect().bottom + 60));
+    if (isNapping()) return;
+    land();
+    await pause(780);
+    void star.play("trick");
+  }, 420);
+  one(".hero .btn-hit").addEventListener("pointerenter", () => { if (!star.busy) void star.play("cheer"); });
+}
+
+// ── Close: Lucky looks for the one hit, clip by clip ───────────────────────
+const seeker = bringToLife(document.querySelector<HTMLElement>(".take-spot > .crew"));
+if (seeker) {
+  const gold = one(".take-spot"), section = one(".last");
+  const spot = (tile: HTMLElement) => ({ x: tile.offsetLeft + tile.offsetWidth / 2 - gold.offsetLeft - gold.offsetWidth / 2, y: 0 });
+  let searching = false;
+  const search = async () => {
+    if (searching) return;
+    searching = true;
+    // Work along the golden clip's row from the end with more clips on it.
+    const row = many(".wall-art > .still").filter(tile => tile.offsetTop === gold.offsetTop && tile.offsetWidth);
+    const [left, right] = [row.filter(t => spot(t).x < 0), row.filter(t => spot(t).x > 0).reverse()] as const;
+    const route = left.length > right.length ? left : right;
+    seeker.faceTo(route === left ? -1 : 1, true);
+    for (const [i, tile] of route.entries()) {
+      if (i) await seeker.leap(spot(tile));
+      else {
+        seeker.put(spot(tile).x, 0);
+        await seeker.drop(Math.min(900, section.offsetHeight));
+      }
+      if (isNapping()) break;
+      tile.classList.add("seen");
+      thump(tile, 9);
+      await pause(330);
+      void seeker.play("nope");
+      await pause(560);
+      tile.classList.remove("seen");
+    }
+    await seeker.leap({ x: 0, y: 0 });
+    if (!isNapping()) {
+      thump(gold, 14);
+      seeker.burst("spark", 12, 0, -40);
+      await pause(420);
+      void seeker.play("cheer");
+    }
+    searching = false;
+  };
+  seeker.put(0, -4000);
+  onArrival(one(".wall-art"), () => void search(), 0.3);
+  seeker.host.addEventListener("click", () => void search());
+  one(".last .btn-hit").addEventListener("pointerenter", () => { if (!searching && !seeker.busy) void seeker.play("cheer"); });
+}
 
 // ── Practice drop ──────────────────────────────────────────────────────────
 type Tone = "idle" | "go" | "ok" | "warn" | "bad";
@@ -138,16 +202,18 @@ if (fit) {
   const cards = many("[data-plan]");
   const verdict = one("[data-verdict]", fit);
   const sliders = many<HTMLInputElement>("input", fit);
-  // The mascot hops from the last match to the new one.
+  // Lucky sits on the match and leaps to the next one.
   let last: HTMLElement | undefined;
-  const hop = (from: HTMLElement, to: HTMLElement) => {
-    const a = one(".perch", from).getBoundingClientRect(), perch = one(".perch", to), b = perch.getBoundingClientRect();
-    const x = a.left - b.left, y = a.top - b.top;
-    perch.animate([
-      { transform: `translate(${x}px, ${y}px)` },
-      { transform: `translate(${x * 0.45}px, ${Math.min(y, 0) - 64}px) rotate(${x > 0 ? -9 : 9}deg)`, offset: 0.48 },
-      { transform: "translateY(0) scaleY(.92)", offset: 0.88 }, { transform: "none" },
-    ], { duration: 520, easing: "cubic-bezier(.3,.6,.3,1)" }).finished.then(() => act(perch)).catch(() => {});
+  const seat = one(".plans .crew"), lucky = bringToLife(seat);
+  const move = async (to: HTMLElement) => {
+    const from = seat.getBoundingClientRect();
+    to.insertBefore(seat, to.firstChild);
+    if (!lucky) return;
+    const home = seat.getBoundingClientRect(), x = lucky.at.x + from.left - home.left, y = lucky.at.y + from.top - home.top;
+    lucky.put(x, y);
+    lucky.faceTo(x > 0 ? 1 : -1);
+    await lucky.leap({ x: 0, y: 0 }, { windup: 0.07 });
+    if (lucky.at.x === 0 && lucky.at.y === 0 && !isNapping()) thump(to, 7);
   };
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const update = () => {
@@ -168,7 +234,7 @@ if (fit) {
       card.querySelectorAll(".flock i").forEach((slot, i) => slot.classList.toggle("lit", i < accounts));
       one("[data-room]", card).textContent = short ? `${short} short` : a || c ? `Room for ${plural(a, "more account")} and ${plural(c, "more clip")}` : "An exact fit";
     }
-    if (last && match && match !== last && !still) hop(last, match);
+    if (last && match && match !== last) void move(match);
     last = match;
     const name = one("b", verdict);
     // Only touch the live region when the answer changes.
@@ -178,4 +244,5 @@ if (fit) {
   fit.addEventListener("input", update);
   fit.addEventListener("submit", (e) => e.preventDefault());
   update();
+  if (lucky) onArrival(seat, () => void lucky.play("trick"), 0.9);
 }

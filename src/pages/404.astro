@@ -1,14 +1,15 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Mascot from "../components/Mascot.astro";
+import Crew from "../components/Crew.astro";
 import SiteNav from "../components/SiteNav.astro";
+import { CAST } from "../scripts/brand";
 ---
 <BaseLayout title="Page not found — PleaseGodOneHit">
   <div class="site">
     <SiteNav tone="field" />
     <main id="main" class="solo on-field">
       <section class="solo-card">
-        <Mascot class="perch" mood="oops" />
+        <Crew name={CAST.lost} class="perch" pose={{ dizzy: 1, swirl: 30, mouth: 0.4 }} enters />
         <h1>This one didn’t land.</h1>
         <p>There’s nothing at this address. The link may be old, or a letter may be off.</p>
         <div>

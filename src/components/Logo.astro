@@ -1,16 +1,15 @@
 ---
-// Brand lockups. "lockup" is mascot + two-line name for navigation, "face" is the
-// mascot alone for square spaces, "name" is the one-line lettering for wide ones.
-import Mascot from "./Mascot.astro";
-import { BRAND, lineSvg, stackSvg } from "../scripts/brand";
+// Brand lockups. "lockup" is the face and the two-line name for navigation,
+// "face" is the face alone for square spaces, "name" is the one-line lettering.
+import { CAST, lineSvg, mascotSvg, stackSvg } from "../scripts/brand";
 interface Props {
   as?: "lockup" | "face" | "name";
   size?: number;
 }
 const { as = "lockup", size = 44 }: Props = Astro.props;
+const simple = size < 38;
 ---
 <span class:list={["logo", "logo-" + as]} style={as === "name" ? undefined : `--m:${size}px`}>
-  {as !== "name" && <Mascot shape="auto" simple={size < 38} />}
-  {as === "lockup" && <span class="letters" data-letters="stack"><Fragment set:html={stackSvg(BRAND.lettering)} /></span>}
-  {as === "name" && <span class="letters" data-letters="line"><Fragment set:html={lineSvg(BRAND.lettering)} /></span>}
+  {as !== "name" && <span class="masc" data-reel data-simple={simple ? "" : undefined} aria-hidden="true"><Fragment set:html={mascotSvg(CAST.logo, { tile: true, simple })} /></span>}
+  {as !== "face" && <span class="letters"><Fragment set:html={as === "name" ? lineSvg() : stackSvg()} /></span>}
 </span>

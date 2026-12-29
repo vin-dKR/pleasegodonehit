@@ -21,7 +21,6 @@
   --hit-line: #ffd93b;
   --hit-edge: #c99a00;
   --ink-edge: #a9aaad;
-  --logo-hot: #ffd93b;
   --sky: #7ab0ff;
   --sky-fill: #4f8ff7;
   --sky-wash: rgba(79, 143, 247, 0.14);
@@ -72,7 +71,6 @@
   --hit-line: #e9b200;
   --hit-edge: #c79600;
   --ink-edge: #4a4e57;
-  --logo-hot: #f0ae00;
   --sky: #1c5be0;
   --sky-fill: #2f6fed;
   --sky-wash: rgba(47, 111, 237, 0.09);
@@ -105,11 +103,9 @@
 @keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes drawIn { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes lateArrival { from { visibility: hidden; } to { visibility: visible; } }
 @keyframes blink { 45%, 60% { transform: scaleY(0.08); } }
 @keyframes beg { 0%, 100% { transform: none; } 20%, 60% { transform: translateY(-3px); } 40%, 80% { transform: translateY(1px); } }
-@keyframes snipA { 0%, 50%, 100% { transform: none; } 25%, 75% { transform: rotate(11deg); } }
-@keyframes snipB { 0%, 50%, 100% { transform: none; } 25%, 75% { transform: rotate(-11deg); } }
-@keyframes hop { 35% { transform: translateY(-7px) scaleY(1.03); } 70% { transform: scaleY(0.96); } }
 @keyframes working { 50% { opacity: 0.55; } }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 80%, 100% { box-shadow: 0 0 0 7px transparent; } }
 @keyframes shimmer { to { background-position: -200% 0; } }
@@ -130,7 +126,6 @@
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   .icon { flex: none; display: block; }
-  .display { font-family: var(--font-display); font-stretch: 78%; font-weight: 800; letter-spacing: -0.012em; line-height: 1; }
 }
 
 /* A theme change spreads out from the toggle. */
@@ -145,24 +140,31 @@
   .letters, .letters svg { display: block; }
   .letters svg { width: auto; }
   .logo-name, .logo-name .letters, .logo-name svg { width: 100%; }
-  .logo:has(.masc:not([data-tiled])) { align-items: flex-end; }
-
-  /* ── Mascot ── */
-  .masc { display: block; flex: none; width: var(--m, 100px); height: var(--m, 100px); }
-  .masc svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  /* The face in the app tile. Its canvas only exists while the reel spins. */
+  .masc { position: relative; display: block; flex: none; width: var(--m, 100px); height: var(--m, 100px); }
+  .masc svg, .masc canvas { display: block; width: 100%; height: 100%; }
+  .masc canvas { position: absolute; inset: 0; }
   .m-eye { transform-box: fill-box; transform-origin: center; }
-  .m-look { transform: translate(calc(var(--lx, 0) * 1px), calc(var(--ly, 0) * 1px)); transition: transform 160ms var(--out); }
-  .m-hands, .m-all { transform-box: fill-box; transform-origin: 50% 100%; }
-  /* White bodies cool down on pale surfaces so their edges stay visible. */
-  :root[data-theme="light"] .masc:not([data-tiled]) { --m-white-top: #eaf0ff; --m-white-mid: #cddbff; --m-white-low: #a3bcff; }
-  .on-field:not(.scrolled, .menu-open) .masc:not([data-tiled]) { --m-white-top: #fff; --m-white-mid: #eef3ff; --m-white-low: #c9d8ff; }
-  .on-field:not(.scrolled, .menu-open) { --logo-hot: #ffd93b; }
-  /* One small answer per hover: a blink, plus what each character does. */
-  :is(a, button):is(:hover, :focus-visible) > .logo .m-eye, :is(a, button):is(:hover, :focus-visible) > .masc .m-eye, .masc.act .m-eye { animation: blink 340ms ease-in-out; }
-  :is(a, button):is(:hover, :focus-visible) .m-hands, .masc.act .m-hands { animation: beg 620ms ease-in-out; }
-  [data-mascot="snip"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-a, [data-mascot="lucky"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-a, [data-mascot="dove"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-b { animation: snipA 460ms ease-in-out; }
-  [data-mascot="snip"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-b, [data-mascot="lucky"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-b, [data-mascot="dove"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-a { animation: snipB 460ms ease-in-out; }
-  [data-mascot="one"] :is(:is(a, button):is(:hover, :focus-visible), .masc.act) .m-all { animation: hop 460ms var(--out); }
+  .m-hands { transform-box: fill-box; transform-origin: 50% 100%; }
+  .masc.act .m-eye { animation: blink 340ms ease-in-out; }
+  .masc.act .m-hands { animation: beg 620ms ease-in-out; }
+
+  /* ── The crew: a still until a script gives it a canvas ── */
+  .crew { position: relative; display: block; flex: none; width: var(--m, 100px); height: var(--m, 100px); -webkit-tap-highlight-color: transparent; }
+  .crew > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .crew.alive > svg { visibility: hidden; }
+  .crew-canvas { position: absolute; max-width: none; pointer-events: none; }
+  /* Whoever makes an entrance stays off stage until the script is ready, or for 2.5 s at most. */
+  [data-moves] .crew[data-enters]:not(.alive) > svg { animation: lateArrival 2.5s step-end both; }
+  /* White fur cools down on pale surfaces so its edges stay visible. */
+  :root[data-theme="light"] .crew { --fur-top: #eaf0ff; --fur-mid: #cddbff; --fur-low: #a3bcff; --wing-mid: #c0d1ff; --wing-low: #8aa8ff; }
+  :root .on-field .crew { --fur-top: #ffffff; --fur-mid: #eef3ff; --fur-low: #bfd0ff; --wing-mid: #dfe8ff; --wing-low: #a9c0ff; }
+
+  .nap-eye { display: grid; }
+  .nap-eye > span { grid-area: 1 / 1; transition: transform var(--mid) var(--spring), opacity var(--fast); }
+  .n-shut, .napping .n-open { opacity: 0; transform: scaleY(0.2); }
+  .napping .n-shut { opacity: 1; transform: none; }
+  .nap-row { display: inline-flex; align-items: center; gap: 10px; }
 
   /* ── Buttons ── */
   .btn {

@@ -1,11 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Icon from "../components/Icon.astro";
-import Mascot from "../components/Mascot.astro";
+import Crew from "../components/Crew.astro";
+import NapToggle from "../components/NapToggle.astro";
 import Network from "../components/Network.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteNav from "../components/SiteNav.astro";
 import { YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+import { CAST, lineSvg, MASCOTS } from "../scripts/brand";
 import podcast from "../assets/clips/podcast.webp";
 import buzzer from "../assets/clips/buzzer.webp";
 import pool from "../assets/clips/pool.webp";
@@ -30,6 +32,15 @@ const drop = [
 const picked = drop.filter((d) => d.on);
 const days = ["Thu", "Fri", "Sat", "Sun"];
 const wall = [stream, pool, standup, buzzer, podcast, pool, buzzer, stream, standup, podcast, buzzer, pool];
+
+// Left to right on the stage. The jobs match where each one turns up.
+const crew = [
+  { name: "snip", job: "Guards your uploads" },
+  { name: "lucky", job: "Finds your plan" },
+  { name: "one", job: "The hit you’re after" },
+  { name: "dove", job: "Carries every drop" },
+  { name: "hope", job: "Prays for the views" },
+] as const;
 
 // Suggested monthly prices to test. The app has no checkout and does not
 // enforce these limits, so the page says so and paid plans have no buy button.
@@ -80,7 +91,7 @@ const faqs = [
             <div class="clip-row">
               <span class="still"><img src={buzzer.src} width="640" height="1138" alt="" /></span>
               <span class="pick">
-                <Mascot class="perch" />
+                <Crew name={CAST.hero} class="perch" enters />
                 <span class="still take">
                 <img src={podcast.src} width="640" height="1138" alt="" fetchpriority="high" />
                 <span class="burned">he really<br />said <em>no</em></span>
@@ -221,6 +232,33 @@ const faqs = [
       </div>
     </section>
 
+    <!-- CREW: a stage to play with -->
+    <section id="crew" class="wrap crew-show">
+      <div class="crew-top">
+        <h2>Meet your <span class="whitespace-nowrap">good-luck</span> crew.</h2>
+        <p>You bring the clip. They bring the luck. <span data-how hidden>Grab one and throw it, or tap it in mid-air to keep it up.</span></p>
+      </div>
+      <div class="playpen on-field" data-playpen>
+        <span class="pen-word" aria-hidden="true"><Fragment set:html={lineSvg("one hit")} /></span>
+        <div class="pen-bar">
+          <p class="hits" data-hits hidden><b data-count>0</b><span>in a row<small data-best></small></span></p>
+          <button type="button" class="btn btn-field" data-wave hidden>Do the wave</button>
+          <NapToggle label />
+        </div>
+        <ul class="mates">
+          {crew.map((c) => (
+            <li>
+              <button type="button" class="mate" data-mate aria-label={`Play with ${MASCOTS[c.name]}`} disabled>
+                <i class="shade"></i>
+                <Crew name={c.name} enters />
+              </button>
+              <p><b>{MASCOTS[c.name]}</b><span>{c.job}</span></p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
     <!-- PRICING -->
     <section id="pricing" class="wrap pricing">
       <div class="pricing-top">
@@ -244,7 +282,7 @@ const faqs = [
       <ul class="plans">
         {plans.map((p) => (
           <li class:list={["plan", p === fitting && "fits"]} data-plan={p.name} data-accounts={p.accounts} data-clips={p.clips}>
-            <Mascot class="perch" />
+            {p === fitting && <Crew name={CAST.pricing} class="perch" />}
             <h3>{p.name}</h3>
             <p class="plan-price"><b>${p.price}</b> a month</p>
             <p class="plan-line">{p.line}</p>
@@ -296,9 +334,13 @@ const faqs = [
           <p>You made the clip. Pick where it lands. You approve every post.</p>
           <a href="/auth/signup" class="btn btn-hit btn-big">Create your account</a>
         </div>
-        <Mascot class="last-mascot" mood="wow" />
         <div class="wall-art" aria-hidden="true">
-          {wall.map((img, i) => (<span class:list={["still", i === 5 && "take"]}><img src={img.src} width="640" height="1138" alt="" loading="lazy" /></span>))}
+          {wall.map((img, i) => i === 5 ? (
+            <span class="take-spot">
+              <Crew name={CAST.close} class="perch" enters />
+              <span class="still take"><img src={img.src} width="640" height="1138" alt="" loading="lazy" /></span>
+            </span>
+          ) : (<span class="still"><img src={img.src} width="640" height="1138" alt="" loading="lazy" /></span>))}
         </div>
       </div>
     </section>

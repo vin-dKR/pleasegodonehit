@@ -728,8 +728,6 @@ for (const width of [1366, 390]) {
         await expect(page.getByRole("link",{name:"PleaseGodOneHit home"}).first()).toBeVisible();
         await expect(page.locator(".site-nav .masc svg")).toHaveCount(1);
         await expect(page.locator("h1")).toHaveCount(1);
-        // The logo switcher belongs to local previews only.
-        await expect(page.locator("[data-lab]")).toHaveCount(0);
         const facts = await page.evaluate(() => ({
           overflow: document.documentElement.scrollWidth - innerWidth,
           tiny: Array.from(document.querySelectorAll<HTMLElement>("body *")).filter(e => e.offsetWidth && e.checkVisibility() && !e.closest(".sr-only") &&
@@ -761,6 +759,67 @@ for (const width of [1366, 390]) {
         const top = await page.locator("#pricing h2").evaluate(h => h.getBoundingClientRect().top);
         expect(top).toBeGreaterThan(70);
       }
+      expect(errors).toEqual([]);
+    });
+
+    test("each character works where it was cast, and stands still for reduced motion", async ({page}) => {
+      const {errors} = await mount(page,fixture());
+      await page.goto(origin);
+      const who = (place: string) => page.locator(place).getAttribute("data-crew");
+      expect(await who(".pick > .crew")).toBe("one");
+      expect(await who(".plan.fits > .crew")).toBe("lucky");
+      expect(await who(".take-spot > .crew")).toBe("lucky");
+      expect(await who(".foot-mark > .crew")).toBe("dove");
+      await expect(page.locator("[data-mate]")).toHaveCount(5);
+      // Stills only: no drawing, nothing to pause, and nobody hidden while waiting for an entrance.
+      await expect(page.locator("canvas")).toHaveCount(0);
+      await expect(page.locator("[data-nap]:visible")).toHaveCount(0);
+      expect(await page.locator(".crew > svg").evaluateAll(all => all.every(s => getComputedStyle(s).visibility === "visible"))).toBe(true);
+      const face = page.locator("[data-mate] .crew").first(), before = await face.innerHTML();
+      await page.getByRole("button",{name:"Play with Snip"}).click();
+      expect(await face.innerHTML()).not.toBe(before);
+      // Lucky moves to the plan that fits.
+      await page.locator("[name=accounts]").fill("30");
+      await expect(page.locator('[data-plan="Agency"] > .crew')).toHaveCount(1);
+      await expect(page.locator(".plans .crew")).toHaveCount(1);
+      await page.goto(origin+"/dashboard");
+      expect(await who(".slot-fan > .crew")).toBe("snip");
+      expect(await who(".rider")).toBe("snip");
+      expect(errors).toEqual([]);
+    });
+
+    test("the crew moves, naps on request, and plays from the keyboard", async ({page}) => {
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      const {errors} = await mount(page,fixture());
+      await page.goto(origin);
+      const hero = page.locator(".pick > .crew");
+      await expect(hero).toHaveClass(/alive/);
+      const height = (place: string) => page.locator(place+" canvas").evaluate(c => new DOMMatrix(getComputedStyle(c).transform).f);
+      await expect.poll(() => height(".pick > .crew"),{timeout:8000}).toBe(0);
+      const drawing = () => hero.locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+      // Alive means the picture keeps changing. Asleep means it does not change at all.
+      const first = await drawing();
+      await expect.poll(drawing).not.toBe(first);
+      const nap = page.locator("[data-playpen] [data-nap]");
+      await nap.click();
+      await expect(nap).toHaveText("Wake the crew");
+      await page.evaluate(() => scrollTo({top:0,behavior:"instant"}));
+      await expect.poll(async () => { const a = await drawing(); await page.waitForTimeout(250); return a === await drawing(); },{timeout:8000}).toBe(true);
+      await page.reload();
+      await expect(nap).toHaveText("Wake the crew");
+      await nap.click();
+      await expect(nap).toHaveText("Let the crew nap");
+      // Enter tosses one up. Pressing again in the air keeps the count going.
+      const lucky = page.getByRole("button",{name:"Play with Lucky"}), air = () => height("[data-mate] >> nth=1 >> .crew");
+      await expect(page.locator("[data-mate] >> nth=1 >> .crew")).toHaveClass(/alive/);
+      await expect.poll(air,{timeout:8000}).toBe(0);
+      await lucky.focus();
+      await page.keyboard.press("Enter");
+      await expect.poll(air).toBeLessThan(-30);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("[data-count]")).toHaveText("1");
+      await expect.poll(air,{timeout:8000}).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth) - width).toBeLessThanOrEqual(0);
       expect(errors).toEqual([]);
     });
 

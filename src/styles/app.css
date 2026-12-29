@@ -81,14 +81,14 @@
   .dropzone:not(:disabled):hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sky-fill) 60%, transparent), var(--edge); }
   .dropzone:disabled { opacity: 0.75; }
   .dropzone.nudge { animation: nudge 420ms var(--out); }
-  /* A fan of empty clips with the mascot waiting on top. */
-  .slot-fan { position: relative; display: block; width: 116px; height: 206px; margin-top: 92px; }
+  /* A fan of empty clips with Snip waiting on top. */
+  .slot-fan { position: relative; display: block; width: 116px; height: 206px; margin-top: 126px; }
   .slot-front, .slot-side { position: absolute; display: grid; place-items: center; border-radius: 20px; background: var(--raise); box-shadow: inset 0 0 0 2px var(--line-strong); transition: transform var(--slow) var(--spring), color var(--fast), box-shadow var(--fast); }
   .slot-front { inset: 0; z-index: 2; color: var(--muted); }
   .slot-side { top: 22px; width: 90px; height: 160px; background: var(--surface); opacity: 0.8; }
   .slot-side.l { left: -46px; transform: rotate(-7deg); }
   .slot-side.r { right: -46px; transform: rotate(7deg); }
-  .slot-fan .perch { --m: 104px; z-index: 1; bottom: calc(100% - 2px); }
+  .slot-fan .perch { --m: 132px; z-index: 3; bottom: calc(100% - 1px); }
   .dropzone:not(:disabled):hover .slot-front { color: var(--sky); box-shadow: inset 0 0 0 2.5px var(--sky-fill); }
   .dropzone:not(:disabled):hover .slot-side.l { transform: translate(-22px, 4px) rotate(-12deg); }
   .dropzone:not(:disabled):hover .slot-side.r { transform: translate(22px, 4px) rotate(12deg); }
@@ -99,7 +99,7 @@
   .dropzone:disabled .drop-cta { background: var(--hover); color: var(--muted); }
   .drop-veil { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 28px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px); pointer-events: none; animation: fadeIn var(--mid) both; }
   .drop-veil::before { content: ""; position: absolute; inset: 16px; border-radius: 26px; box-shadow: inset 0 0 0 2.5px var(--sky-fill); background: var(--sky-wash); }
-  .drop-veil .masc { animation: popIn var(--slow) var(--spring); }
+  .drop-veil .crew { animation: popIn var(--slow) var(--spring); }
   .drop-veil .drop-title { position: relative; font-size: 52px; }
 
   .uploading { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); align-items: center; gap: clamp(18px, 3vw, 36px); padding: clamp(18px, 3vw, 32px); border-radius: 26px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); animation: popIn var(--slow) var(--out); }
@@ -110,9 +110,9 @@
   .uploading-info strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .uploading-percent { font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font-size: clamp(64px, 9vw, 112px); line-height: 0.85; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .uploading-percent small { font-size: 0.45em; margin-left: 3px; color: var(--faint); }
-  /* The mascot rides the bar. */
-  .ride { position: relative; width: 100%; padding-top: 66px; }
-  .rider { --m: 66px; position: absolute; left: clamp(33px, calc(var(--done, 0) * 100%), calc(100% - 33px)); top: 1px; margin-left: -33px; transition: left 400ms linear; }
+  /* Snip walks along the bar. */
+  .ride { position: relative; width: 100%; padding-top: 92px; }
+  .rider { --m: 92px; position: absolute; left: calc(var(--step, 0) * (100% - 92px)); top: 1px; }
   progress { display: block; appearance: none; width: 100%; height: 10px; border: 0; border-radius: 9px; overflow: hidden; background: var(--well); }
   progress::-webkit-progress-bar { background: var(--well); }
   progress::-webkit-progress-value { background: var(--sky-fill); border-radius: 9px; transition: width 400ms linear; }
@@ -457,12 +457,11 @@
   .palette-item.active { background: var(--sky-wash); }
   .palette-item.active .icon { color: var(--sky); }
   .palette-none { display: grid; justify-items: center; gap: 14px; padding: 26px 16px 34px; color: var(--muted); text-align: center; }
-  .palette-none .masc { --m: 92px; }
+  .palette-none .crew { --m: 104px; }
 
-  /* ── Accepted: the mascot pops up once from the bottom edge ── */
-  .landed { position: fixed; inset: auto 0 0; z-index: 110; display: grid; justify-items: center; height: 300px; overflow: hidden; pointer-events: none; }
-  .landed .masc { --m: 230px; align-self: end; animation: popUp 1.9s var(--out) both; }
-  @keyframes popUp { 0% { transform: translateY(105%); } 22% { transform: translateY(-4%); } 30%, 72% { transform: none; } 100% { transform: translateY(105%); } }
+  /* ── Accepted: Dove carries the clip across the screen ── */
+  .delivery { position: fixed; inset: 0; z-index: 110; overflow: hidden; pointer-events: none; }
+  .delivery .crew { --m: clamp(140px, 15vw, 200px); position: absolute; left: 0; top: 0; }
 
   /* ── Tab bar (mobile) ── */
   .tabbar { display: none; }

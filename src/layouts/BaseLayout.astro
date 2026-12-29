@@ -1,7 +1,5 @@
 ---
 import "../styles/global.css";
-import BrandLab from "../components/BrandLab.astro";
-import { BRAND } from "../scripts/brand";
 
 // Shared HTML shell: fonts, meta/SEO, favicon, and the pre-paint theme boot script.
 interface Props {
@@ -14,7 +12,7 @@ const fonts = "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..12
 ---
 
 <!doctype html>
-<html lang="en" data-theme={theme || "dark"} data-account-theme={theme} data-mascot={BRAND.mascot} data-lettering={BRAND.lettering}>
+<html lang="en" data-theme={theme || "dark"} data-account-theme={theme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -34,9 +32,13 @@ const fonts = "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..12
     <!-- Let the dashboard and its controls paint even when the font CDN is slow. -->
     <link href={fonts} rel="stylesheet" media="print" onload="this.setAttribute('media','all')" />
     <noscript><link href={fonts} rel="stylesheet" /></noscript>
-    <!-- Apply saved theme before first paint to avoid a flash. -->
+    <!-- Apply saved theme before first paint to avoid a flash. data-moves lets
+         characters that make an entrance wait off stage. -->
     <script is:inline>
       (function () {
+        try {
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches && localStorage.getItem("pgoh-crew-nap") !== "1") document.documentElement.dataset.moves = "";
+        } catch (e) {}
         if (document.documentElement.dataset.accountTheme) return;
         try {
           var t = localStorage.getItem("pgoh-theme") || "dark";
@@ -47,6 +49,5 @@ const fonts = "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..12
   </head>
   <body>
     <slot />
-    {import.meta.env.PUBLIC_BRAND_LAB === "1" && <BrandLab />}
   </body>
 </html>

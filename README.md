@@ -124,8 +124,8 @@ src/
     outbox.ts, quota.ts  # durable dispatch, actions and shared capacity
     workspace.ts         # private library, calendar jobs and usage
   assets/clips/          # original rendered stills used on the landing page
-  components/            # Logo, Mascot, SiteNav, SiteFooter, Icon, Network, EmptyState, ThemeToggle
-                         # BrandLab: preview-only logo switcher, see docs/brand.md
+  components/            # Logo, Crew, SiteNav, SiteFooter, Icon, Network, EmptyState, ThemeToggle
+                         # NapToggle: stops the moving characters, see docs/brand.md
   scripts/
     dashboard.ts         # drafts, autosave, uploads, review and publishing
     navigation.ts        # hash routing, number keys and the ⌘K palette
@@ -134,10 +134,11 @@ src/
     results.ts           # library wall, grouped results, analytics and calendar
     player.ts            # clip player, hover scrubbing and browser-made posters
     polish.ts            # drop anywhere, app overlay, readiness and the success moment
-    brand/               # mascots, lettering and the current brand choice
+    brand/               # the crew: drawings, moves, animation engine, menu logo, lettering
     ask.ts               # in-app confirm and prompt dialogs
     icons.ts             # icon and network mark paths
-    site.ts              # public pages: nav, mobile menu, section spy, mascot glances
+    site.ts              # public pages: nav, mobile menu, section spy, footer and not-found scenes
+    playpen.ts           # the stage where visitors can throw the crew around
     landing.ts           # practice drop simulation and plan finder
   styles/
     global.css           # entry, imports the three files below in order
