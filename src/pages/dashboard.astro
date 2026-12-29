@@ -2,61 +2,12 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import EmptyState from "../components/EmptyState.astro";
-import { getDb } from "../lib/db";
-import { getSettings } from "../lib/settings";
-import { listAccounts, listAccountGroups } from "../lib/accounts";
-import { listVideos } from "../lib/videos";
-import { getAnalytics } from "../lib/analytics";
-import { getCalendar } from "../lib/calendar";
-import { PLATFORMS } from "../lib/platforms";
-import { toMessage } from "../lib/errors";
-
-// Edge: read the D1 binding, fan out to the lib layer, and shape the view model.
-// Each read is independent — one empty/failing table shouldn't blank the page.
-const db = getDb(Astro.locals.runtime.env.DB);
-
-async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
-  try {
-    return await fn();
-  } catch (e) {
-    console.error("dashboard load:", toMessage(e));
-    return fallback;
-  }
-}
-
-const [settings, accounts, groups, videos, analytics, calendar] = await Promise.all([
-  safe(() => getSettings(db), { theme: "dark" as const, plan: "starter" as const, blastsUsed: 0, blastsLimit: 10 }),
-  safe(() => listAccounts(db), []),
-  safe(() => listAccountGroups(db), []),
-  safe(() => listVideos(db), []),
-  safe(() => getAnalytics(db), { stats: [], chartBars: [], platformStats: [] }),
-  safe(() => getCalendar(db), []),
-]);
-
-// Destinations for the upload screen: real connected-account counts per platform,
-// keyed by the 2-letter badge that both accounts and PLATFORMS share.
-const countsByInitial: Record<string, number> = {};
-for (const a of accounts) countsByInitial[a.initial] = (countsByInitial[a.initial] ?? 0) + 1;
-
-const defaultSelected = new Set(["youtube", "instagram", "tiktok"]);
-const destinations = PLATFORMS.map((p) => ({
-  key: p.key,
-  initial: p.initial,
-  name: p.label,
-  color: p.color,
-  format: p.format,
-  peak: p.peakHour,
-  accounts: countsByInitial[p.initial] ?? 0,
-  selected: defaultSelected.has(p.key),
-}));
-
-const blastPct = settings.blastsLimit > 0 ? Math.min(100, Math.round((settings.blastsUsed / settings.blastsLimit) * 100)) : 0;
-const targetVideoId = videos[0]?.id ?? "";
-const masterTitle = videos.find((v) => v.status === "Draft")?.title ?? "I tried posting to 50 accounts at once…";
-const initialSelectedAccounts = destinations.filter((d) => d.selected).reduce((n, d) => n + d.accounts, 0);
-const topPlat = analytics.platformStats[0];
-const hasCalendarPosts = calendar.some((d) => d.posts.length > 0);
-
+import { PLATFORMS, YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+const { email } = Astro.locals.user;
+// Only the public workspace projection is sent to this authenticated page.
+// Escape HTML delimiters even in inert script data, including user captions.
+const initial = Astro.locals.initialWorkspace;
+const data = JSON.stringify(initial ?? null).replaceAll("<", "\\u003c");
 const navItems = [
   { key: "upload", icon: "⇪", label: "Upload" },
   { key: "accounts", icon: "👥", label: "Accounts" },
@@ -72,29 +23,9 @@ const screenTitles: Record<string, string> = {
   calendar: "Content calendar",
 };
 
-const libraryFilters = [
-  { key: "all", label: "ALL" },
-  { key: "distributed", label: "DISTRIBUTED" },
-  { key: "scheduled", label: "SCHEDULED" },
-  { key: "draft", label: "DRAFTS" },
-];
-
-const clientConfig = {
-  targetVideoId,
-  destinations: destinations.map((d) => ({
-    key: d.key,
-    accounts: d.accounts,
-    selected: d.selected,
-    name: d.name,
-    initial: d.initial,
-    color: d.color,
-    peak: d.peak,
-  })),
-  screenTitles,
-};
 ---
 
-<BaseLayout title="PleaseGodOneHit — Dashboard">
+<BaseLayout title="PleaseGodOneHit — Dashboard" theme={initial?.theme}>
   <div class="flex min-h-screen bg-bg text-text">
     <!-- SIDEBAR (desktop) -->
     <aside class="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line bg-surface md:flex">
@@ -118,17 +49,9 @@ const clientConfig = {
       </nav>
       <div class="border-t border-line p-3.5">
         <div class="rounded-xl border border-line bg-card p-3.5">
-          <div class="font-mono text-[10.5px] text-muted">{settings.plan.toUpperCase()} PLAN</div>
-          <div class="mt-1.5 text-[13px] font-semibold">{settings.blastsUsed} / {settings.blastsLimit} blasts used</div>
-          <div class="mt-2 h-[5px] overflow-hidden rounded-full bg-line">
-            <div
-              data-plan-bar
-              data-pct={blastPct}
-              class="h-full rounded-full"
-              style="width:0%; background:linear-gradient(90deg, var(--acc), color-mix(in oklch, var(--acc) 55%, var(--vio))); transition:width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);"
-            ></div>
-          </div>
-          <button type="button" data-upgrade class="btn-acc mt-3 w-full rounded-lg py-[9px] text-[12.5px]">Upgrade to Pro</button>
+          <div class="font-mono text-[10.5px] text-muted">YOUR WORKSPACE</div>
+          <div id="usage" class="mt-1.5 text-[13px] font-semibold">{initial ? initial.usage.published + " published · " + initial.usage.pending + " pending" : "Loading…"}</div>
+          <button data-profile class="btn-ghost mt-3 w-full rounded-lg py-[9px] text-[12.5px]">Settings &amp; sign out</button>
         </div>
       </div>
     </aside>
@@ -146,262 +69,171 @@ const clientConfig = {
             <span>Jump</span><span class="kbd">⌘K</span>
           </button>
           <ThemeToggle size={36} />
-          <div class="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface py-1.5 pl-1.5 pr-3">
-            <div class="grid h-[26px] w-[26px] place-items-center rounded-lg text-xs font-bold text-white" style="background:var(--vio);">R</div>
-            <div class="hidden text-[13px] font-semibold sm:block">Rahul</div>
-          </div>
-        </div>
-      </div>
 
-      <!-- ═══ UPLOAD & DISTRIBUTE ═══ -->
-      <div data-screen="upload" class="animate-fade-up grid gap-6" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px); grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));">
-        <div class="flex flex-col gap-5">
-          <div data-dropzone class="dropzone rounded-2xl bg-surface px-8 py-12 text-center" role="button" tabindex="0" aria-label="Upload a video file">
-            <input data-file-input type="file" accept="video/mp4,video/quicktime,video/*" class="sr-only" tabindex="-1" />
-            <div data-drop-idle>
-              <div class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--acc) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">⇪</div>
-              <div class="mt-[18px] font-display text-base font-bold">Drop your next banger</div>
-              <div class="mt-2 text-[13.5px] text-muted">MP4, MOV up to 4GB · or <span class="font-semibold text-acc">browse files</span></div>
-            </div>
-            <div data-drop-ready hidden>
-              <div class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--ok) 14%, var(--surface)); border:1px solid color-mix(in oklch, var(--ok) 40%, transparent); color:var(--ok);">✓</div>
-              <div data-drop-name class="mt-[18px] break-all font-display text-base font-bold"></div>
-              <div data-drop-meta class="mt-2 font-mono text-xs text-muted"></div>
-              <div class="mt-2.5 text-[12.5px] font-semibold text-acc">Swap file</div>
-            </div>
-          </div>
-          <div class="rounded-2xl border border-line bg-card p-6">
-            <div class="mb-4 text-sm font-bold">Post details</div>
-            <div class="mb-1.5 flex items-baseline justify-between">
-              <label for="master-title" class="block font-mono text-[11px] text-muted">MASTER TITLE</label>
-              <span data-title-count class="font-mono text-[10.5px] text-muted">{masterTitle.length}/100</span>
-            </div>
-            <input id="master-title" data-title-input maxlength="100" class="field w-full rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text" value={masterTitle} />
-            <label for="master-desc" class="mb-1.5 mt-4 block font-mono text-[11px] text-muted">DESCRIPTION</label>
-            <textarea id="master-desc" rows="3" class="field w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 text-sm text-text">The experiment nobody asked for. Results at the end 👀</textarea>
-            <div class="mt-4 flex items-center gap-3 rounded-[10px] px-3.5 py-3" style="background:color-mix(in oklch, var(--vio) 10%, var(--surface)); border:1px solid color-mix(in oklch, var(--vio) 30%, transparent);">
-              <span class="text-base" aria-hidden="true">🧠</span>
-              <div class="flex-1 text-[13px] text-muted"><strong class="text-text">AI remix</strong> — titles, captions &amp; hashtags rewritten natively per platform.</div>
-              <button type="button" data-ai-toggle class="switch" role="switch" aria-checked="true" aria-label="Toggle AI remix"></button>
-            </div>
-          </div>
-        </div>
-        <div class="flex flex-col gap-3.5">
-          <div class="rounded-2xl border border-line bg-card p-5">
-            <div class="mb-3.5 flex items-center justify-between">
-              <div class="text-sm font-bold">Destinations</div>
-              <div data-selected-count class="font-mono text-[11px] text-acc" aria-live="polite">{initialSelectedAccounts} ACCOUNTS</div>
-            </div>
-            <div class="flex flex-col gap-2.5">
-              {destinations.map((d) => (
-                <button
-                  type="button"
-                  data-dest={d.key}
-                  data-count={d.accounts}
-                  class:list={["dest", d.selected && "on"]}
-                  aria-pressed={d.selected ? "true" : "false"}
-                >
-                  <div class="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-xs font-extrabold text-white" style={`background:${d.color};`}>{d.initial}</div>
-                  <div class="min-w-0 flex-1">
-                    <div class="text-[13.5px] font-semibold">{d.name}</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-muted">
-                      {d.accounts > 0 ? `${d.accounts} accounts · ${d.format}` : `no accounts yet · ${d.format}`}
-                    </div>
-                  </div>
-                  <div class="check" aria-hidden="true">✓</div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div class="rounded-2xl border border-line bg-card p-5">
-            <div class="mb-3 text-sm font-bold">Timing</div>
-            <div class="flex gap-2" role="group" aria-label="Post timing">
-              <button type="button" data-timing="now" class="seg" aria-pressed="false">🚀 Blast now</button>
-              <button type="button" data-timing="peak" class="seg active" aria-pressed="true">⏰ Peak hours</button>
-            </div>
-            <div data-timing-hint class="mt-2.5 text-xs leading-[1.5] text-muted">Each platform posts at its own peak: YT 5pm, IG 7pm, TikTok 9pm, X 12pm, FB 6pm (your audience timezones).</div>
-          </div>
-          <button type="button" data-blast data-video={targetVideoId} class="btn-acc rounded-2xl p-[18px] font-display text-[15px]">
-            <span data-blast-label>⏰ Schedule {initialSelectedAccounts} posts</span>
+          <button data-profile class="btn-ghost flex items-center gap-2.5 rounded-[10px] p-1.5 sm:pr-3" aria-label="Settings and sign out">
+            <span class="grid h-[26px] w-[26px] place-items-center rounded-lg bg-vio text-xs font-bold text-white">{email.slice(0,1).toUpperCase()}</span>
+            <span class="hidden max-w-40 truncate text-[13px] font-semibold sm:block">{email}</span>
           </button>
-          <div class="text-center font-mono text-[10.5px] text-muted">One click. Every feed. No take-backs.</div>
         </div>
       </div>
 
-      <!-- ═══ ACCOUNTS ═══ -->
-      <div data-screen="accounts" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
-        <div class="flex flex-wrap items-center justify-between gap-3" style="margin-bottom:22px;">
-          <div class="flex flex-wrap items-center gap-2">
-            {groups.map((g, i) => (
-              <button type="button" data-acc-filter={g.key.toLowerCase()} class:list={["chip", i === 0 && "active"]} aria-pressed={i === 0 ? "true" : "false"}>{g.label}</button>
-            ))}
-            <input data-acc-search type="search" placeholder="Search handles…" class="field w-[170px] rounded-full border border-line bg-surface px-4 py-2 font-mono text-[11.5px] text-text" aria-label="Search accounts" />
+      <noscript><p class="p-5">Enable JavaScript to upload videos and manage your accounts.</p></noscript>
+      {initial?.previewOnly && (
+        <p class="border-b border-line bg-surface px-5 py-2 text-xs text-muted">
+          <strong class="text-acc">Local preview</strong> · Connect accounts, upload and review clips. Publishing is off.
+        </p>
+      )}
+      <p id="youtube-live" class="border-b border-line bg-surface px-5 py-2 text-xs text-muted" hidden={!initial?.localYouTubeLive || !!initial?.previewOnly}>
+        <strong class="text-acc">YouTube publishing is live</strong> · Publish or Schedule authorizes real uploads to your selected channels.
+        Keep this computer awake and the local server running until uploads finish.
+      </p>
+      <div id="notice" role="status" class="m-4 rounded-xl border border-line bg-card p-4 text-sm" hidden={!!initial}>Loading your workspace…</div>
+      <section data-screen="upload" class="dash-screen" hidden>
+        <div class="workspace-grid">
+          <div class="dash-stack draft-column">
+            <button id="dropzone" class="dropzone rounded-2xl bg-surface px-6 py-11 text-center" disabled>
+              <span class="mx-auto grid h-[58px] w-[58px] place-items-center rounded-2xl text-2xl" style="background:color-mix(in oklch, var(--acc) 16%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 40%, transparent);">⇪</span>
+              <span class="mt-[18px] block font-display text-base font-bold">Drop your next banger</span>
+              <span class="mt-2 block text-[13.5px] text-muted">MP4 or MOV · H.264 with optional AAC · up to 4 GB</span>
+              <span id="storage-state" class="mt-2 block text-[13.5px] font-semibold text-acc"></span>
+            </button>
+            <input id="video-file" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" hidden />
+            <div id="uploading" hidden class="dash-card">
+              <div class="dash-row"><strong id="upload-name"></strong><button id="abort" class="chip">Cancel upload</button></div>
+              <progress id="progress" max="100" value="0" class="mt-4 w-full accent-acc" aria-label="Upload progress"></progress>
+              <p id="upload-status" class="hint" role="status"></p>
+            </div>
+            <p id="upload-error" class="text-warn" role="alert" hidden></p>
+            <div id="asset" class="dash-card" hidden>
+              <div class="dash-row">
+                <strong id="filename"></strong>
+                <button type="button" id="new-draft" class="chip">+ New upload</button>
+              </div>
+              <p id="metadata" class="hint"></p>
+              <video id="preview" controls playsinline preload="metadata" class="my-4 max-h-[430px] w-full rounded-xl bg-black"></video>
+              <label class="dash-field">Draft name
+                <input class="field" id="title" maxlength="100" placeholder="Name this clip" />
+              </label>
+              <div class="dash-row mt-3">
+                <span id="save-state" class="hint" role="status"></span>
+                <button id="save" class="chip">Save draft</button>
+              </div>
+            </div>
+            <div id="recent" class="dash-card" hidden>
+              <div class="dash-row"><strong>Pick up where you left off</strong><button class="text-acc" data-go="library">Library →</button></div>
+              <div id="recents" class="mt-3 grid gap-2"></div>
+            </div>
           </div>
-          <button type="button" data-connect class="btn-acc rounded-[10px] px-5 py-[11px] text-[13.5px]">+ Connect account</button>
-        </div>
-        {accounts.length === 0 ? (
-          <EmptyState icon="👥" title="No accounts connected yet" body="Every account you link is another shot at the algorithm. Connect your first — or load the demo data to see 50 of them in formation.">
-            <button type="button" data-connect class="btn-acc mt-3 rounded-[10px] px-5 py-[11px] text-[13px]">+ Connect account</button>
-          </EmptyState>
-        ) : (
-          <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));">
-            {accounts.map((a) => (
-              <div class="lift spot rounded-[14px] border border-line bg-card p-[18px]" data-acc data-group={a.group.toLowerCase()} data-handle={a.handle.toLowerCase()}>
-                <div class="flex items-center gap-3">
-                  <div class="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-[13px] font-extrabold text-white" style={`background:${a.color};`}>{a.initial}</div>
-                  <div class="min-w-0 flex-1">
-                    <div class="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{a.handle}</div>
-                    <div class="mt-0.5 font-mono text-[10.5px] text-muted">{a.followers} followers</div>
-                  </div>
+          <div class="dash-stack">
+            <div class="dash-card">
+              <div class="dash-row">
+                <strong>Destinations</strong>
+                <span class="font-mono text-[11px] text-acc" id="selected" aria-live="polite">0 SELECTED</span>
+              </div>
+              <p class="hint mt-1">Choose up to {YOUTUBE_CHANNELS_PER_CLIP} YouTube channels for this clip and one account per other network. Eligible Facebook Pages can also crosspost.</p>
+              <div id="picker"></div>
+              <button class="btn-ghost dash-action mt-4 w-full" data-go="accounts" id="add-another">+ Connect account</button>
+            </div>
+            <form id="composer" class="dash-stack" hidden>
+              <div id="options" class="dash-stack"></div>
+              <div class="dash-card dash-stack">
+                <div class="dash-row"><strong>Timing</strong><span class="hint" data-zone></span></div>
+                <div class="flex gap-2" role="group" aria-label="Post timing">
+                  <button type="button" data-timing="now" class="seg active" aria-pressed="true">🚀 Now</button>
+                  <button type="button" data-timing="later" class="seg" aria-pressed="false">⏰ Schedule</button>
                 </div>
-                <div class="mt-3.5 flex items-center justify-between border-t border-line pt-3">
-                  <div class="flex items-center gap-1.5 text-xs font-semibold" style={`color:${a.statusColor};`}><span class="h-1.5 w-1.5 rounded-full" style={`background:${a.statusColor};`}></span>{a.status}</div>
-                  <div class="font-mono text-[10.5px] text-muted">{a.group}</div>
+                <label class="dash-field" id="time-field" hidden>Start publishing at
+                  <input class="field" type="datetime-local" id="scheduled" />
+                </label>
+                <label class="dash-field">Campaign deadline (optional)
+                  <input class="field" type="datetime-local" id="deadline" />
+                  <span class="hint">Skip unstarted posts after this time. A network may finish processing later.</span>
+                </label>
+                <div class="grid gap-2" id="quota-controls" hidden>
+                  <p class="hint" id="quota"></p>
+                  <label class="dash-check"><input type="checkbox" id="defer" />If YouTube runs out of upload calls, try after the next Pacific midnight, before my deadline.</label>
                 </div>
               </div>
-            ))}
+              <div class="dash-card dash-stack">
+                <strong>One last check 🙏</strong>
+                <label class="dash-check"><input id="rights" type="checkbox" required />I own this original clip or have permission to distribute it for this campaign to these accounts.</label>
+                <label class="dash-check"><input id="music" type="checkbox" required />I have the necessary music rights for every destination.</label>
+                <label class="dash-check"><input id="disclosures" type="checkbox" required />I’ve included all required sponsorship, AI and other disclosures. I’m following each network’s content and duplicate rules.</label>
+                <p class="hint">Use the network’s own tools if a required disclosure is unavailable here.</p>
+                <p id="validation" class="text-warn" role="alert" hidden></p>
+                <button id="review" class="btn-acc rounded-xl p-4 font-display text-sm">Review posts →</button>
+              </div>
+            </form>
           </div>
-        )}
-        <div data-acc-none hidden class="mt-4 rounded-xl border border-dashed border-line px-5 py-8 text-center text-[13px] text-muted">No accounts match that filter.</div>
-      </div>
+        </div>
+      </section>
 
-      <!-- ═══ ANALYTICS ═══ -->
-      <div data-screen="analytics" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
-        <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));">
-          {analytics.stats.map((s) => (
-            <div class="lift rounded-[14px] border border-line bg-card p-5">
-              <div class="font-mono text-[11px] text-muted">{s.label}</div>
-              <div data-stat class="mt-2.5 font-display text-[26px] font-bold tracking-[-0.02em]">{s.value}</div>
-              <div class="mt-1.5 text-[12.5px] font-semibold" style={`color:${s.deltaColor};`}>{s.delta} vs last week</div>
+      <section data-screen="accounts" class="dash-screen" hidden>
+        <div class="dash-row">
+          <strong id="account-count"></strong>
+          <button class="btn-acc dash-action" id="connect">+ Add another</button>
+        </div>
+        <p class="hint mt-2">Connect the accounts you control. Nothing gets posted until you approve it.</p>
+        <div id="connections"></div>
+        <div id="first-account" hidden class="mt-5">
+          <EmptyState icon="👥" title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
+          <div id="first-providers" class="provider-list mt-4"></div>
+        </div>
+      </section>
+
+      <section data-screen="analytics" class="dash-screen" hidden>
+        <div id="stats" class="account-grid"></div>
+        <div class="dash-card mt-5">
+          <strong>Publishing activity</strong>
+          <p class="hint mt-2">Only posts confirmed by the network count as published. Check the library for individual results.</p>
+          <button data-go="library" data-results class="btn-ghost dash-action mt-4">View results →</button>
+        </div>
+      </section>
+
+      <section data-screen="library" class="dash-screen" hidden>
+        <div class="dash-row mb-4">
+          <div class="flex flex-wrap gap-2">
+            <button class="chip active" data-view="clips" aria-pressed="true">Clips</button>
+            <button class="chip" data-view="jobs" aria-pressed="false">Post results</button>
+          </div>
+          <button class="chip" data-refresh>↻ Refresh</button>
+        </div>
+        <div id="clips-view">
+          <label class="dash-field mb-4">
+            <input class="field" type="search" id="library-search" placeholder="Search loaded clips…" aria-label="Search loaded clips" />
+          </label>
+          <div id="clips" class="account-grid"></div>
+          <div id="empty-library" hidden><EmptyState icon="🎬" title="Your library is empty" body="Upload your next banger to start a private draft.">
+            <button data-go="upload" class="btn-acc dash-action mt-3">Upload a clip</button>
+          </EmptyState></div>
+          <button id="more-clips" class="chip mt-4" hidden>Load earlier clips</button>
+        </div>
+        <div id="jobs-view" hidden>
+          <div class="dash-row mb-4">
+            <span class="hint" data-zone></span>
+            <select class="chip" id="job-filter" aria-label="Filter results by status"></select>
+          </div>
+          <div id="results" class="dash-stack"></div>
+          <button class="chip mt-4" data-more-jobs hidden>Load earlier results</button>
+        </div>
+      </section>
+
+      <section data-screen="calendar" class="dash-screen" hidden>
+        <div class="dash-row mb-4">
+          <span class="hint">Release dates · <span data-zone></span></span>
+          <button class="chip" data-refresh>↻ Refresh</button>
+        </div>
+        <div class="flex flex-wrap gap-3.5 mb-5">
+          {PLATFORMS.map((p) => (
+            <div class="flex items-center gap-1.5 font-mono text-[10px] text-muted">
+              <span class="h-2 w-2 rounded-full" style={`background:${p.color};`}></span>{p.initial}
             </div>
           ))}
         </div>
-        <div class="mt-3.5 grid gap-3.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));">
-          <div class="rounded-[14px] border border-line bg-card p-[22px]">
-            <div class="mb-5 flex justify-between">
-              <div class="text-sm font-bold">Views · last 14 days</div>
-              <div class="font-mono text-[11px] text-muted">ALL PLATFORMS</div>
-            </div>
-            <div class="chart-grid flex h-[160px] items-end gap-1.5">
-              {analytics.chartBars.map((b) => (
-                <div class="bar-wrap">
-                  <div class="bar animate-bar-grow" style={`height:${b.h}; background:${b.color}; animation-delay:${b.delay};`}></div>
-                  <div class="bar-tip" role="tooltip">{b.tip}</div>
-                </div>
-              ))}
-            </div>
-            <div class="mt-2.5 flex justify-between font-mono text-[10px] text-muted"><span>2 WKS AGO</span><span>1 WK AGO</span><span>TODAY</span></div>
-          </div>
-          <div class="rounded-[14px] border border-line bg-card p-[22px]">
-            <div class="mb-[18px] text-sm font-bold">By platform</div>
-            {analytics.platformStats.length === 0 ? (
-              <div class="rounded-xl border border-dashed border-line px-5 py-10 text-center text-[13px] text-muted">No views yet — blast something first. 🙏</div>
-            ) : (
-              <div class="flex flex-col gap-3.5">
-                {analytics.platformStats.map((p) => (
-                  <div>
-                    <div class="mb-1.5 flex justify-between text-[13px]">
-                      <span class="font-semibold">{p.name}</span>
-                      <span class="font-mono text-[11.5px] text-muted">{p.views}</span>
-                    </div>
-                    <div class="h-1.5 overflow-hidden rounded-full bg-line">
-                      <div class="pbar h-full rounded-full" style={`width:${p.pct}; background:${p.color};`}></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {topPlat && (
-              <div class="mt-5 rounded-[11px] p-3.5 text-[12.5px] leading-[1.5] text-muted" style="background:color-mix(in oklch, var(--acc) 8%, var(--surface)); border:1px solid color-mix(in oklch, var(--acc) 30%, transparent);">
-                <strong class="text-text">🔥 {topPlat.name} is popping.</strong> It's your top source of views — consider a {topPlat.name}-first remix next blast.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <!-- ═══ LIBRARY ═══ -->
-      <div data-screen="library" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
-        <div class="flex flex-wrap items-center justify-between gap-3" style="margin-bottom:22px;">
-          <div class="flex flex-wrap items-center gap-2">
-            {libraryFilters.map((f, i) => (
-              <button type="button" data-lib-filter={f.key} class:list={["chip", i === 0 && "active"]} aria-pressed={i === 0 ? "true" : "false"}>{f.label}</button>
-            ))}
-          </div>
-          <input data-lib-search type="search" placeholder="Search videos…" class="field w-[190px] rounded-full border border-line bg-surface px-4 py-2 font-mono text-[11.5px] text-text" aria-label="Search videos" />
-        </div>
-        {videos.length === 0 ? (
-          <EmptyState icon="🎬" title="Your library is empty" body="Upload your next banger on the Upload screen — every video you distribute lands here with its full scoreboard." />
-        ) : (
-          <div class="grid gap-4" style="grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));">
-            {videos.map((v) => (
-              <div class="lift spot group overflow-hidden rounded-[14px] border border-line bg-card" data-video data-status={v.status.toLowerCase()} data-title={v.title.toLowerCase()}>
-                <div class="relative grid place-items-center" style={`aspect-ratio:16/9; background:repeating-linear-gradient(-45deg, var(--surface) 0 10px, color-mix(in oklch, ${v.tint} 10%, var(--surface)) 10px 20px);`}>
-                  <div class="grid h-10 w-10 place-items-center rounded-full text-sm text-white transition-transform duration-200 group-hover:scale-115" style="background:rgba(0,0,0,0.55);">▶</div>
-                  <div class="absolute bottom-2 right-2 rounded-[5px] px-[7px] py-[3px] font-mono text-[10px] text-white" style="background:rgba(0,0,0,0.7);">{v.dur}</div>
-                </div>
-                <div class="p-4">
-                  <div class="text-sm font-bold leading-[1.35]">{v.title}</div>
-                  <div class="mt-3 flex items-center justify-between">
-                    <div class="font-mono text-[11px] text-muted">{v.posted} posts · {v.views} views</div>
-                    <div class="rounded-full px-2.5 py-1 text-[11.5px] font-bold" style={`background:${v.badgeBg}; color:${v.badgeColor};`}>{v.status}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <div data-lib-none hidden class="mt-4 rounded-xl border border-dashed border-line px-5 py-8 text-center text-[13px] text-muted">No videos match that filter.</div>
-      </div>
-
-      <!-- ═══ CALENDAR ═══ -->
-      <div data-screen="calendar" hidden class="animate-fade-up" style="padding:clamp(16px,3vw,28px) clamp(16px,3.5vw,32px);">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div class="font-mono text-[11px] text-muted">THIS WEEK</div>
-          <div class="flex flex-wrap items-center gap-3.5">
-            {PLATFORMS.map((p) => (
-              <div class="flex items-center gap-1.5 font-mono text-[10px] text-muted">
-                <span class="h-2 w-2 rounded-full" style={`background:${p.color};`}></span>{p.initial}
-              </div>
-            ))}
-          </div>
-        </div>
-        {!hasCalendarPosts && (
-          <div class="mb-4">
-            <EmptyState icon="📅" title="Nothing scheduled this week" body="Run a blast with “Peak hours” timing and this calendar fills itself — every post at its platform's golden hour." />
-          </div>
-        )}
-        <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));">
-          {calendar.map((d) => (
-            <div
-              class="rounded-[14px] border p-3.5"
-              style={`min-height:300px; background:var(--card); ${d.isToday
-                ? "border-color:color-mix(in oklch, var(--acc) 55%, var(--line)); box-shadow:0 0 0 1px color-mix(in oklch, var(--acc) 30%, transparent), 0 12px 32px color-mix(in oklch, var(--acc) 8%, transparent);"
-                : "border-color:var(--line);"}`}
-            >
-              <div class="mb-3 flex items-baseline justify-between">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-mono text-[11px] text-muted">{d.day}</span>
-                  {d.isToday && <span class="rounded-full bg-acc px-1.5 py-px font-mono text-[8.5px] font-semibold text-acc-ink">TODAY</span>}
-                </div>
-                <div class="font-display text-[15px] font-bold" style={`color:${d.isToday ? "var(--acc)" : "var(--text)"};`}>{d.date}</div>
-              </div>
-              <div class="flex flex-col gap-2">
-                {d.posts.length === 0 ? (
-                  <div class="rounded-lg border border-dashed border-line px-2.5 py-3 text-center font-mono text-[9.5px] text-muted" style="opacity:0.55;">open slot</div>
-                ) : (
-                  d.posts.map((p) => (
-                    <div class="rounded-lg border border-line bg-surface px-2.5 py-[9px] transition-colors duration-150 hover:border-muted" style={`border-left:3px solid ${p.color};`}>
-                      <div class="font-mono text-[9.5px] text-muted">{p.time} · {p.count} accts</div>
-                      <div class="mt-1 text-xs font-semibold leading-[1.3]">{p.title}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+        <div id="agenda" class="account-grid"></div>
+        <div id="empty-calendar" hidden><EmptyState icon="📅" title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." /></div>
+        <button class="chip mt-4" data-more-jobs hidden>Load more dates</button>
+      </section>
     </main>
 
     <!-- MOBILE TAB BAR -->
@@ -414,31 +246,49 @@ const clientConfig = {
     </nav>
   </div>
 
-  <!-- BLAST OVERLAY -->
-  <div data-blast-overlay class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="blast-title">
-    <div class="overlay-panel">
-      <div data-blast-stage="progress" class="relative p-7 text-center sm:p-9">
-        <div class="animate-breathe mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-acc text-3xl" style="transform:rotate(-6deg); box-shadow:0 0 60px color-mix(in oklch, var(--acc) 50%, transparent);">🙏</div>
-        <div id="blast-title" class="mt-5 font-display text-lg font-bold tracking-[-0.01em]">Blessing the algorithms…</div>
-        <div data-blast-sub class="mt-1.5 font-mono text-[11px] text-muted">warming up</div>
-        <div data-blast-rows class="mt-6 flex flex-col gap-2.5 text-left"></div>
-        <div class="mt-6 h-1.5 overflow-hidden rounded-full bg-line">
-          <div data-blast-bar class="h-full rounded-full" style="width:0%; background:linear-gradient(90deg, var(--acc), color-mix(in oklch, var(--acc) 55%, var(--vio))); transition:width 0.35s ease;"></div>
-        </div>
-      </div>
-      <div data-blast-stage="report" hidden class="relative p-7 text-center sm:p-9">
-        <div class="text-[42px]" aria-hidden="true">🙌</div>
-        <div data-report-headline class="mt-2 font-display text-[22px] font-black tracking-[-0.02em]">Gone. Godspeed.</div>
-        <p data-report-sub class="mt-2 text-sm leading-relaxed text-muted"></p>
-        <div data-report-rows class="mt-6 flex flex-col gap-2.5 text-left"></div>
-        <div data-report-errors hidden class="mt-4 rounded-xl border p-3.5 text-left font-mono text-[11.5px] leading-relaxed" style="border-color:color-mix(in oklch, var(--warn) 40%, var(--line)); background:color-mix(in oklch, var(--warn) 8%, var(--card)); color:var(--warn);"></div>
-        <div class="mt-7 flex flex-wrap justify-center gap-3">
-          <button type="button" data-blast-close class="btn-ghost rounded-[11px] px-6 py-3 text-sm font-semibold">Back to the grind</button>
-          <button type="button" data-blast-calendar class="btn-acc rounded-[11px] px-6 py-3 text-sm">See the schedule →</button>
-        </div>
-      </div>
+
+  <dialog id="profile" class="dash-dialog overlay-panel" aria-labelledby="profile-heading">
+    <div class="dash-row">
+      <h2 class="font-display font-bold" id="profile-heading">Your account</h2>
+      <button data-close class="chip">Close</button>
     </div>
-  </div>
+    <p class="mt-4 break-all">{email}</p>
+    <p class="hint my-3">We store private clips, draft details, encrypted social permissions and publishing history. Manage individual connections in Accounts. Read our <a href="/privacy" class="text-acc underline">privacy notice</a>.</p>
+    <form method="post" action="/auth/logout" id="logout">
+      <button class="btn-acc dash-action w-full">Sign out</button>
+    </form>
+    <details class="mt-5 border-t border-line pt-4">
+      <summary class="cursor-pointer text-warn">Delete account</summary>
+      <p class="hint my-3">This permanently deletes your workspace and clips. Posts already sent to networks may remain there. You can’t undo this.</p>
+      <form id="delete" class="dash-stack">
+        <label class="dash-field">Type DELETE to confirm<input class="field" autocomplete="off" pattern="DELETE" required /></label>
+        <p class="text-warn" role="alert" hidden></p>
+        <button class="btn-ghost dash-action text-warn">Permanently delete account</button>
+      </form>
+    </details>
+  </dialog>
+
+  <dialog id="link" class="dash-dialog overlay-panel" aria-labelledby="link-heading">
+    <div class="dash-row">
+      <h2 class="font-display font-bold" id="link-heading">Add another account</h2>
+      <button data-close class="chip">Close</button>
+    </div>
+    <p class="hint my-4">Choose an account on the network’s own consent screen. You can connect several accounts to the same network. Each post still needs your approval.</p>
+    <div id="providers" class="provider-list"></div>
+    <p id="connect-status" class="text-acc mt-4" role="status" hidden></p>
+    <p id="connect-error" class="text-warn mt-4" role="alert" hidden></p>
+  </dialog>
+
+  <dialog id="confirmation" class="dash-dialog overlay-panel" aria-labelledby="confirmation-heading">
+    <div class="dash-row">
+      <h2 class="font-display font-bold" id="confirmation-heading">Ready for the world?</h2>
+      <button data-close class="chip">Edit</button>
+    </div>
+    <div id="summary" class="dash-stack mt-4"></div>
+    <p id="live-visibility" class="mt-4 text-sm font-semibold" hidden></p>
+    <p id="publish-error" class="mt-4 text-warn" role="alert" hidden></p>
+    <button class="btn-acc mt-5 w-full rounded-xl p-4 font-display text-sm" id="publish"></button>
+  </dialog>
 
   <!-- COMMAND PALETTE -->
   <div data-palette class="overlay palette" hidden role="dialog" aria-modal="true" aria-label="Command palette">
@@ -455,6 +305,7 @@ const clientConfig = {
   <!-- TOASTS -->
   <div data-toasts class="toast-wrap" role="status" aria-live="polite"></div>
 
-  <script type="application/json" id="dash-config" is:inline set:html={JSON.stringify(clientConfig)}></script>
+  <script type="application/json" id="dash-config" is:inline set:html={JSON.stringify(screenTitles)}></script>
+  <script type="application/json" id="initial-workspace" is:inline set:html={data}></script>
   <script src="../scripts/dashboard.ts"></script>
 </BaseLayout>

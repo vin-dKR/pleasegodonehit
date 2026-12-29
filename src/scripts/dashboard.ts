@@ -1,677 +1,694 @@
-// Dashboard client interactivity: screen routing (with hash deep-links), the
-// upload flow, the blast ritual overlay (driven by the real /api/distribute
-// report), account/library filters, a ⌘K command palette, and toasts. All
-// server data arrives via the #dash-config JSON island so this stays
-// type-narrow at the boundary.
+import type { Account, Content, Draft, Options, Workspace } from "../lib/contracts";
+import { PLATFORMS, YOUTUBE_CHANNELS_PER_CLIP, type PlatformKey } from "../lib/platforms";
+import { upload } from "./upload";
+import { currentScreen, showScreen, startNavigation } from "./navigation";
+import { renderOptions, reviewRow, youtubeNotice, youtubeVisibilitySummary } from "./post-options";
+import { drawCalendar, drawLibrary, drawResults, drawStats, libraryView, onLibraryChange, viewingJobs } from "./results";
+import {
+  accountBrowser, indexAccounts, append, action, all, api, badge, byId, bytes, el, hint, message, problem, report, timestamp, toast, zone,
+} from "./workspace";
 
-export {}; // module scope — keeps these top-level names out of the global scope
+const input = (id: string) => byId<HTMLInputElement>(id);
+const button = (id: string) => byId<HTMLButtonElement>(id);
+const dialog = (id: string) => byId<HTMLDialogElement>(id);
+const preview = byId<HTMLVideoElement>("preview");
+const composer = byId<HTMLFormElement>("composer");
+const selected = new Set<string>();
+const fields = new Map<string, Options>();
+let workspace: Workspace;
+let current: Draft | undefined;
+let transfer: AbortController | undefined;
+let later = false;
+let dirty = false;
+let saving: Promise<void> | undefined;
+let autosave: number | undefined;
+let confirmed: { id: string; revision: number; key: string; content: Content } | undefined;
 
-type DestConfig = {
-  key: string;
-  accounts: number;
-  selected: boolean;
-  name: string;
-  initial: string;
-  color: string;
-  peak: string;
-};
-type DashConfig = {
-  targetVideoId: string;
-  destinations: DestConfig[];
-  screenTitles: Record<string, string>;
-};
-type Timing = "now" | "peak";
-type PlatformResult = { platform: string; accountCount: number; scheduledFor: number | null; status: string };
-type DistributeReport = {
-  succeeded?: number;
-  failed?: number;
-  totalAccounts?: number;
-  results?: PlatformResult[];
-  errors?: string[];
-};
+let accountIndex: ReturnType<typeof indexAccounts>;
+const accounts = new Map<string,Account>();
+const account = (id: string) => accounts.get(id);
+const optionCards = new Map<string,HTMLElement>();
+let syncSelection: (() => void) | undefined;
+let opening: {id?:string;controller:AbortController} | undefined;
+let reviewRequest: AbortController | undefined;
 
-const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const config = readConfig();
-const destByKey = new Map(config.destinations.map((d) => [d.key, d]));
-
-function $(sel: string): HTMLElement | null {
-  return document.querySelector(sel);
+function cancelOpening() {
+  opening?.controller.abort();
+  opening = undefined;
 }
-function $$(sel: string): HTMLElement[] {
-  return Array.from(document.querySelectorAll(sel));
-}
-
-// --- Toasts (replaces every alert()) ---
-const toastWrap = $("[data-toasts]");
-
-function toast(message: string, kind: "ok" | "err" = "ok"): void {
-  if (!toastWrap) return;
-  const el = document.createElement("div");
-  el.className = kind === "err" ? "toast err" : "toast";
-  const icon = document.createElement("span");
-  icon.textContent = kind === "err" ? "⚠️" : "🙏";
-  const text = document.createElement("span");
-  text.textContent = message;
-  el.appendChild(icon);
-  el.appendChild(text);
-  toastWrap.appendChild(el);
-  window.setTimeout(() => {
-    el.classList.add("leaving");
-    el.addEventListener("animationend", () => el.remove(), { once: true });
-    window.setTimeout(() => el.remove(), 400); // fallback if animations are off
-  }, 4200);
+function resetOptions() {
+  optionCards.clear();
+  byId("options").replaceChildren();
 }
 
-// --- 1. Screen switching, deep-linkable via #hash ---
-const SCREENS = ["upload", "accounts", "analytics", "library", "calendar"];
-const NAV_ICONS: Record<string, string> = { upload: "⇪", accounts: "👥", analytics: "📊", library: "🎬", calendar: "📅" };
-const navButtons = $$("[data-nav]");
-const screens = $$("[data-screen]");
-const titleEl = $("[data-screen-title]");
-const statsAnimated = { done: false };
+function localInput(epoch?: number | null) {
+  if (!epoch) return "";
+  return new Date(epoch - new Date(epoch).getTimezoneOffset() * 60000).toISOString().slice(0,16);
+}
 
-function showScreen(rawKey: string, updateHash = true): void {
-  const key = SCREENS.includes(rawKey) ? rawKey : "upload";
-  for (const s of screens) s.hidden = s.dataset.screen !== key;
-  for (const b of navButtons) {
-    const active = b.dataset.nav === key;
-    b.classList.toggle("active", active);
-    if (b.classList.contains("dnav")) {
-      if (active) b.setAttribute("aria-current", "page");
-      else b.removeAttribute("aria-current");
+function epoch(id: string) {
+  const value = input(id).value;
+  return value ? new Date(value).getTime() : null;
+}
+
+function readContent(): Content {
+  return {
+    title: input("title").value,
+    targets: Array.from(selected, id => ({id, options: {...fields.get(id)!}})),
+    scheduledAt: later ? epoch("scheduled") : null,
+    deadline: epoch("deadline"),
+    defer: !byId("quota-controls").hidden && input("defer").checked,
+    rights: input("rights").checked,
+    music: input("music").checked,
+    disclosures: input("disclosures").checked,
+  };
+}
+
+// Send one revision at a time. A save finishing after a new keystroke
+// must never clear that keystroke or make a second write use the old revision.
+async function writeChanges() {
+  while (dirty && current) {
+    const draft = current;
+    const content = readContent();
+    dirty = false;
+    message("save-state", "Saving…");
+    try {
+      const {revision} = await api<{revision:number}>("draft", {id: draft.id, revision: draft.revision, content});
+      // A workspace read started before this save may still contain the old revision.
+      clipRead++;
+      draft.revision = revision;
+      draft.content = content;
+      const index = workspace.drafts.findIndex(d => d.id === draft.id);
+      if (index >= 0) workspace.drafts[index] = draft;
+      clipsChanged();
+      if (current === draft) message("save-state", "Saved · revision " + revision);
+    } catch (e) {
+      dirty = true;
+      message("save-state", "Unsaved · " + problem(e));
+      throw e;
     }
   }
-  if (titleEl) titleEl.textContent = config.screenTitles[key] ?? key;
-  if (updateHash) history.replaceState(null, "", key === "upload" ? location.pathname : `#${key}`);
-  if (key === "analytics" && !statsAnimated.done) {
-    statsAnimated.done = true;
-    animateStats();
+}
+
+async function save() {
+  clearTimeout(autosave);
+  if (saving) await saving;
+  if (dirty && current) {
+    saving = writeChanges().finally(() => saving = undefined);
+    await saving;
   }
 }
 
-for (const b of navButtons) b.addEventListener("click", () => showScreen(b.dataset.nav ?? "upload"));
-window.addEventListener("hashchange", () => showScreen(location.hash.slice(1) || "upload", false));
-showScreen(location.hash.slice(1) || "upload", false);
+function edited() {
+  if (!current) return;
+  cancelOpening();
+  dirty = true;
+  confirmed = undefined;
+  message("validation");
+  message("save-state", "Unsaved changes");
+  clearTimeout(autosave);
+  autosave = window.setTimeout(() => save().catch(report), 600);
+}
 
-// Count-up for the analytics headline stats ("2.8M", "412", …).
-function animateStats(): void {
-  if (REDUCED) return;
-  for (const el of $$("[data-stat]")) {
-    const raw = el.textContent?.trim() ?? "";
-    const m = /^([\d.,]+)([KM]?)$/.exec(raw);
-    const num = m?.[1];
-    if (!num) continue; // non-numeric values (e.g. "TikTok") stay as-is
-    const target = Number(num.replace(/,/g, ""));
-    if (!Number.isFinite(target)) continue;
-    const suffix = m?.[2] ?? "";
-    const decimals = num.includes(".");
-    const commas = num.includes(",");
-    const t0 = performance.now();
-    const step = (t: number): void => {
-      const p = Math.min(1, (t - t0) / 900);
-      const eased = 1 - Math.pow(1 - p, 3);
-      const v = target * eased;
-      el.textContent = `${decimals ? v.toFixed(1) : commas ? Math.round(v).toLocaleString("en-US") : String(Math.round(v))}${suffix}`;
-      if (p < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+function timing(schedule: boolean) {
+  later = schedule;
+  byId("time-field").hidden = !later;
+  input("scheduled").required = later;
+  for (const b of all("[data-timing]")) {
+    const active = (b.dataset.timing === "later") === later;
+    b.classList.toggle("active",active);
+    b.setAttribute("aria-pressed",String(active));
   }
 }
 
-// Sidebar plan meter fills in on load.
-const planBar = $("[data-plan-bar]");
-if (planBar) {
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      planBar.style.width = `${planBar.dataset.pct ?? 0}%`;
-    });
-  });
-}
-
-// --- 2. Upload flow state ---
-const selected = new Map<string, boolean>(config.destinations.map((d) => [d.key, d.selected]));
-let timing: Timing = "peak";
-
-const countEl = $("[data-selected-count]");
-const blastBtn = document.querySelector<HTMLButtonElement>("[data-blast]");
-const blastLabel = $("[data-blast-label]");
-
-function selectedPlatforms(): string[] {
-  return [...selected.entries()].filter(([, on]) => on).map(([key]) => key);
-}
-
-function selectedAccountTotal(): number {
-  let n = 0;
-  for (const key of selectedPlatforms()) n += destByKey.get(key)?.accounts ?? 0;
-  return n;
-}
-
-function refreshTotals(): void {
-  const n = selectedAccountTotal();
-  if (countEl) countEl.textContent = `${n} ACCOUNTS`;
-  if (blastLabel) blastLabel.textContent = timing === "now" ? `🚀 Blast to ${n} accounts now` : `⏰ Schedule ${n} posts`;
-}
-
-// Destination toggles.
-for (const btn of $$("[data-dest]")) {
-  btn.addEventListener("click", () => {
-    const key = btn.dataset.dest ?? "";
-    const on = !(selected.get(key) ?? false);
-    selected.set(key, on);
-    btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", String(on));
-    refreshTotals();
-  });
-}
-
-// Timing segmented control.
-const timingHint = $("[data-timing-hint]");
-const HINTS: Record<Timing, string> = {
-  peak: "Each platform posts at its own peak: YT 5pm, IG 7pm, TikTok 9pm, X 12pm, FB 6pm (your audience timezones).",
-  now: "All posts go out immediately across every selected account.",
-};
-for (const btn of $$("[data-timing]")) {
-  btn.addEventListener("click", () => {
-    timing = btn.dataset.timing === "now" ? "now" : "peak";
-    for (const b of $$("[data-timing]")) {
-      const active = b.dataset.timing === timing;
-      b.classList.toggle("active", active);
-      b.setAttribute("aria-pressed", String(active));
-    }
-    if (timingHint) timingHint.textContent = HINTS[timing];
-    refreshTotals();
-  });
-}
-
-// AI remix toggle (visual demo toggle, but honest about being on/off).
-const aiToggle = $("[data-ai-toggle]");
-aiToggle?.addEventListener("click", () => {
-  const on = aiToggle.getAttribute("aria-checked") !== "true";
-  aiToggle.setAttribute("aria-checked", String(on));
-  toast(on ? "AI remix back on. Captions get the native-tone treatment." : "AI remix off — your words ship verbatim.");
-});
-
-// --- 3. Dropzone: click / keyboard / drag-and-drop ---
-const dropzone = $("[data-dropzone]");
-const fileInput = dropzone?.querySelector<HTMLInputElement>("[data-file-input]") ?? null;
-
-function showPickedFile(f: File): void {
-  $("[data-drop-idle]")?.setAttribute("hidden", "");
-  $("[data-drop-ready]")?.removeAttribute("hidden");
-  const name = $("[data-drop-name]");
-  if (name) name.textContent = f.name;
-  const meta = $("[data-drop-meta]");
-  if (meta) meta.textContent = `${(f.size / 1024 / 1024).toFixed(1)} MB · ready to remix`;
-  toast(`"${f.name}" locked and loaded.`);
-}
-
-if (dropzone && fileInput) {
-  dropzone.addEventListener("click", () => fileInput.click());
-  dropzone.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      fileInput.click();
-    }
-  });
-  fileInput.addEventListener("change", () => {
-    const f = fileInput.files?.[0];
-    if (f) showPickedFile(f);
-  });
-  for (const ev of ["dragenter", "dragover"]) {
-    dropzone.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dropzone.classList.add("drag");
-    });
-  }
-  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
-  dropzone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropzone.classList.remove("drag");
-    const f = (e as DragEvent).dataTransfer?.files?.[0];
-    if (f) showPickedFile(f);
-  });
-}
-
-// Title character counter.
-const titleInput = document.querySelector<HTMLInputElement>("[data-title-input]");
-const titleCount = $("[data-title-count]");
-titleInput?.addEventListener("input", () => {
-  if (titleCount) titleCount.textContent = `${titleInput.value.length}/100`;
-});
-
-// --- 4. The blast ritual: fire the real endpoint behind a staged overlay ---
-const overlay = $("[data-blast-overlay]");
-const stageProgress = $('[data-blast-stage="progress"]');
-const stageReport = $('[data-blast-stage="report"]');
-const blastRows = $("[data-blast-rows]");
-const blastBar = $("[data-blast-bar]");
-const blastSub = $("[data-blast-sub]");
-let lastFocus: Element | null = null;
-
-function makeRow(d: DestConfig, detail: string): { row: HTMLElement; status: HTMLElement } {
-  const row = document.createElement("div");
-  row.className = "blast-row";
-  const badge = document.createElement("div");
-  badge.className = "grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-xs font-extrabold text-white";
-  badge.style.background = d.color;
-  badge.textContent = d.initial;
-  const mid = document.createElement("div");
-  mid.className = "min-w-0 flex-1";
-  const name = document.createElement("div");
-  name.className = "text-[13.5px] font-semibold";
-  name.textContent = d.name;
-  const sub = document.createElement("div");
-  sub.className = "mt-0.5 font-mono text-[10.5px] text-muted";
-  sub.textContent = detail;
-  mid.appendChild(name);
-  mid.appendChild(sub);
-  const status = document.createElement("div");
-  status.className = "flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted";
-  status.textContent = "queued";
-  row.appendChild(badge);
-  row.appendChild(mid);
-  row.appendChild(status);
-  return { row, status };
-}
-
-function openOverlay(): void {
-  if (!overlay) return;
-  lastFocus = document.activeElement;
-  overlay.hidden = false;
-  document.body.style.overflow = "hidden";
-  const panel = overlay.querySelector<HTMLElement>(".overlay-panel");
-  if (panel) {
-    panel.tabIndex = -1;
-    panel.focus({ preventScroll: true });
-  }
-}
-
-function closeOverlay(): void {
-  if (!overlay) return;
-  overlay.hidden = true;
-  document.body.style.overflow = "";
-  if (lastFocus instanceof HTMLElement) lastFocus.focus({ preventScroll: true });
-}
-
-function updateBlastProgress(done: number, total: number): void {
-  if (blastBar) blastBar.style.width = `${total > 0 ? Math.round((done / total) * 100) : 0}%`;
-  if (blastSub) blastSub.textContent = `${done} / ${total} platforms blessed`;
-}
-
-function animateBlastRows(dests: DestConfig[], mode: Timing, statuses: HTMLElement[]): Promise<void> {
-  return new Promise((resolve) => {
-    if (dests.length === 0) {
-      resolve();
-      return;
-    }
-    const stepMs = REDUCED ? 0 : 420;
-    const settleMs = REDUCED ? 0 : 680;
-    let done = 0;
-    dests.forEach((d, i) => {
-      const status = statuses[i];
-      if (!status) return;
-      window.setTimeout(() => {
-        status.textContent = "";
-        const spin = document.createElement("span");
-        spin.className = "spinner";
-        const label = document.createElement("span");
-        label.textContent = "posting";
-        status.appendChild(spin);
-        status.appendChild(label);
-      }, i * stepMs);
-      window.setTimeout(() => {
-        status.textContent = mode === "peak" ? `⏰ ${d.peak}` : "✓ live";
-        status.style.color = "var(--ok)";
-        status.closest(".blast-row")?.classList.add("done");
-        done += 1;
-        updateBlastProgress(done, dests.length);
-        if (done === dests.length) resolve();
-      }, i * stepMs + settleMs);
-    });
-  });
-}
-
-function confettiBurst(): void {
-  if (REDUCED || !overlay) return;
-  const panel = overlay.querySelector<HTMLElement>(".overlay-panel");
-  if (!panel) return;
-  const colors = ["#d6f44a", "#a78bfa", "#FF0033", "#C13584", "#1877F2", "#5be38a"];
-  for (let i = 0; i < 28; i++) {
-    const piece = document.createElement("span");
-    piece.className = "confetti";
-    piece.style.background = colors[i % colors.length] ?? "#d6f44a";
-    piece.style.setProperty("--dx", `${Math.round(Math.random() * 340 - 170)}px`);
-    piece.style.setProperty("--dy", `${Math.round(-60 - Math.random() * 200)}px`);
-    piece.style.setProperty("--rot", `${Math.round(Math.random() * 640 - 320)}deg`);
-    piece.style.animationDelay = `${Math.round(Math.random() * 120)}ms`;
-    panel.appendChild(piece);
-    window.setTimeout(() => piece.remove(), 1400);
-  }
-}
-
-function showBlastReport(report: DistributeReport, dests: DestConfig[], mode: Timing): void {
-  const rowsEl = $("[data-report-rows]");
-  const headline = $("[data-report-headline]");
-  const sub = $("[data-report-sub]");
-  const errorsEl = $("[data-report-errors]");
-  if (rowsEl) {
-    rowsEl.textContent = "";
-    for (const r of report.results ?? []) {
-      const d = destByKey.get(r.platform);
-      if (!d) continue;
-      const accounts = `${r.accountCount} account${r.accountCount === 1 ? "" : "s"}`;
-      const { row, status } = makeRow(d, accounts);
-      row.classList.add("done");
-      status.style.color = "var(--ok)";
-      status.textContent = r.status === "queued" ? `⏰ ${d.peak} slot` : "✓ live now";
-      rowsEl.appendChild(row);
-    }
-  }
-  const failed = report.failed ?? 0;
-  const total = report.totalAccounts ?? 0;
-  const platforms = report.succeeded ?? dests.length;
-  if (headline) headline.textContent = failed > 0 ? "Partly blessed." : mode === "now" ? "Gone. Godspeed." : "Locked in. 🙏";
-  if (sub) {
-    sub.textContent =
-      mode === "now"
-        ? `${total} posts are live across ${platforms} platform${platforms === 1 ? "" : "s"}. Now we wait for the algorithm gods.`
-        : `${total} posts queued across ${platforms} platform${platforms === 1 ? "" : "s"} — each drops at its peak hour.`;
-  }
-  if (errorsEl) {
-    const errors = report.errors ?? [];
-    errorsEl.hidden = errors.length === 0;
-    errorsEl.textContent = errors.join("\n");
-  }
-  if (stageProgress) stageProgress.hidden = true;
-  if (stageReport) stageReport.hidden = false;
-  confettiBurst();
-}
-
-async function runBlast(): Promise<void> {
-  if (!blastBtn) return;
-  const videoId = blastBtn.dataset.video ?? "";
-  const keys = selectedPlatforms();
-  if (!videoId) {
-    toast("No video to send — upload one (or load the demo data) first.", "err");
+function choose(a: Account) {
+  if (!current) {
+    toast("Upload a clip or open a draft before choosing destinations.", true);
     return;
   }
-  if (keys.length === 0) {
-    toast("Pick at least one destination.", "err");
-    return;
+  if (selected.has(a.id)) {
+    selected.delete(a.id);
+    fields.delete(a.id);
+  } else {
+    selected.add(a.id);
+    const options: Options = {caption:"", privacy:""};
+    if (a.provider === "youtube") options.title = input("title").value;
+    if (a.provider === "instagram" || a.provider === "facebook") options.privacy = "public";
+    if (a.provider === "x") options.privacy = "account";
+    fields.set(a.id, options);
   }
-  const dests = keys.map((k) => destByKey.get(k)).filter((d): d is DestConfig => Boolean(d));
+  drawOptions();
+  edited();
+}
 
-  // Reset overlay to the progress stage and build a row per platform.
-  if (stageProgress) stageProgress.hidden = false;
-  if (stageReport) stageReport.hidden = true;
-  updateBlastProgress(0, dests.length);
-  const statuses: HTMLElement[] = [];
-  if (blastRows) {
-    blastRows.textContent = "";
-    for (const d of dests) {
-      const { row, status } = makeRow(d, `${d.accounts} account${d.accounts === 1 ? "" : "s"}`);
-      blastRows.appendChild(row);
-      statuses.push(status);
+function drawOptions() {
+  byId("selected").textContent = selected.size + " SELECTED";
+  composer.hidden = !current || !selected.size;
+  syncSelection?.();
+  for (const [id,node] of optionCards) {
+    if (selected.has(id)) continue;
+    node.remove();
+    optionCards.delete(id);
+  }
+  if (!current) return;
+  showQuota();
+  for (const id of selected) {
+    if (optionCards.has(id)) continue;
+    const node = renderOptions(account(id), fields.get(id)!, workspace, current, () => {
+      selected.delete(id);
+      fields.delete(id);
+      drawOptions();
+      edited();
+    });
+    optionCards.set(id, node);
+    append(byId("options"), node);
+  }
+}
+
+function selectedYouTubeCount() {
+  return Array.from(selected).filter(id => account(id)?.provider === "youtube").length;
+}
+
+function showQuota() {
+  const count = selectedYouTubeCount();
+  byId("quota-controls").hidden = !count;
+  if (!count) return;
+  const {remaining, reset} = workspace.quota;
+  byId("quota").textContent = `YouTube · ${count} ${count === 1 ? "channel needs 1 upload call" : "channels need " + count + " upload calls"}. ${remaining} left in the shared quota. Resets at Pacific midnight (${timestamp(reset)}).`;
+}
+
+function setDraft(draft?: Draft) {
+  current = draft;
+  dirty = false;
+  confirmed = undefined;
+  selected.clear();
+  fields.clear();
+  resetOptions();
+  const url = new URL(location.href);
+  if (draft) url.searchParams.set("draft", draft.id);
+  else url.searchParams.delete("draft");
+  url.searchParams.delete("notice");
+  if (url.href !== location.href) history.replaceState(null, "", url);
+  byId("asset").hidden = !draft;
+  byId("recent").hidden = !!draft || !workspace.drafts.length;
+  byId("dropzone").hidden = !!draft || !!transfer;
+  if (preview.hasAttribute("src")) {
+    preview.pause();
+    preview.removeAttribute("src");
+    preview.load();
+  }
+  if (draft) {
+    const {content, media} = draft;
+    preview.src = "/api/media?id=" + encodeURIComponent(draft.id);
+    byId("filename").textContent = draft.name;
+    byId("metadata").textContent = `${media.width}×${media.height} · ${Math.ceil(media.duration)}s · ${bytes(draft.bytes)}`;
+    input("title").value = content.title ?? draft.name.replace(/\.[^.]+$/, "").slice(0,100);
+    message("save-state", "Private draft · revision " + draft.revision);
+    timing(!!content.scheduledAt);
+    input("scheduled").value = localInput(content.scheduledAt);
+    input("deadline").value = localInput(content.deadline);
+    input("defer").checked = !!content.defer;
+    for (const key of ["rights","music","disclosures"]) input(key).checked = false;
+    for (const t of content.targets || []) {
+      selected.add(t.id);
+      fields.set(t.id, {...t.options, consent: false});
     }
   }
-  openOverlay();
-  blastBtn.disabled = true;
+  message("validation");
+  message("upload-error");
+  drawOptions();
+}
 
-  // Fire the real request while the ritual animates; join both before reporting.
-  const request = fetch("/api/distribute", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ videoId, platforms: keys, timing }),
-  }).then(async (res) => {
-    const body = (await res.json().catch(() => ({}))) as DistributeReport & { error?: string };
-    if (!res.ok) throw new Error(body.error ?? "distribution failed");
-    return body;
-  });
+async function fetchDraft(id: string, signal: AbortSignal) {
+  const draft = await api<Draft>("draft?id=" + encodeURIComponent(id), undefined, signal);
+  if (draft.id !== id || draft.summary) throw new Error("Draft unavailable. Refresh the library and try again.");
+  return draft;
+}
 
+// Opening a second clip or leaving the screen supersedes an in-flight read.
+// A write in progress must finish first so a late revision cannot change the next editor.
+async function openDraft(id?: string) {
+  if (transfer) throw new Error("Finish or cancel your current upload first.");
+  if (opening && id === opening.id) return;
+  cancelOpening();
+  const request = opening = {id,controller:new AbortController()};
+  const {signal} = request.controller;
   try {
-    const [report] = await Promise.all([request, animateBlastRows(dests, timing, statuses)]);
-    showBlastReport(report, dests, timing);
+    if (saving || dirty) await save();
+    if (signal.aborted) return;
+    let draft = id ? workspace.drafts.find(d => d.id === id) : undefined;
+    if (id && (!draft || draft.summary)) {
+      draft = await fetchDraft(id, signal);
+      if (signal.aborted) return;
+      const index = workspace.drafts.findIndex(d => d.id === id);
+      const existing = workspace.drafts[index];
+      if (existing && existing.revision > draft.revision) throw new Error("Clip changed. Please open it again.");
+      if (existing) workspace.drafts[index] = draft;
+      else workspace.drafts.unshift(draft);
+      clipsChanged();
+    }
+    if (draft !== current) setDraft(draft);
+    opening = undefined;
+    showScreen("upload");
   } catch (e) {
-    closeOverlay();
-    toast(`Couldn't distribute: ${e instanceof Error ? e.message : String(e)}`, "err");
+    if (!signal.aborted) throw e;
   } finally {
-    blastBtn.disabled = false;
+    if (opening === request) opening = undefined;
   }
 }
 
-blastBtn?.addEventListener("click", () => void runBlast());
-$("[data-blast-close]")?.addEventListener("click", closeOverlay);
-$("[data-blast-calendar]")?.addEventListener("click", () => {
-  closeOverlay();
-  showScreen("calendar");
-});
-overlay?.addEventListener("click", (e) => {
-  if (e.target === overlay) closeOverlay();
-});
-
-// --- 5. Accounts: group chips + search actually filter the grid ---
-const accSearch = document.querySelector<HTMLInputElement>("[data-acc-search]");
-let accGroup = "all";
-
-function applyAccountFilters(): void {
-  const q = (accSearch?.value ?? "").trim().toLowerCase();
-  const cards = $$("[data-acc]");
-  let visible = 0;
-  for (const card of cards) {
-    const okGroup = accGroup === "all" || (card.dataset.group ?? "") === accGroup;
-    const okQuery = q === "" || (card.dataset.handle ?? "").includes(q);
-    const show = okGroup && okQuery;
-    card.style.display = show ? "" : "none";
-    if (show) visible += 1;
-  }
-  const none = $("[data-acc-none]");
-  if (none) none.hidden = visible > 0 || cards.length === 0;
-}
-
-for (const chip of $$("[data-acc-filter]")) {
-  chip.addEventListener("click", () => {
-    accGroup = chip.dataset.accFilter ?? "all";
-    for (const c of $$("[data-acc-filter]")) {
-      const active = c === chip;
-      c.classList.toggle("active", active);
-      c.setAttribute("aria-pressed", String(active));
-    }
-    applyAccountFilters();
-  });
-}
-accSearch?.addEventListener("input", applyAccountFilters);
-
-// --- 6. Library: status chips + search ---
-const libSearch = document.querySelector<HTMLInputElement>("[data-lib-search]");
-let libStatus = "all";
-
-function applyLibraryFilters(): void {
-  const q = (libSearch?.value ?? "").trim().toLowerCase();
-  const cards = $$("[data-video]");
-  let visible = 0;
-  for (const card of cards) {
-    const okStatus = libStatus === "all" || (card.dataset.status ?? "") === libStatus;
-    const okQuery = q === "" || (card.dataset.title ?? "").includes(q);
-    const show = okStatus && okQuery;
-    card.style.display = show ? "" : "none";
-    if (show) visible += 1;
-  }
-  const none = $("[data-lib-none]");
-  if (none) none.hidden = visible > 0 || cards.length === 0;
-}
-
-for (const chip of $$("[data-lib-filter]")) {
-  chip.addEventListener("click", () => {
-    libStatus = chip.dataset.libFilter ?? "all";
-    for (const c of $$("[data-lib-filter]")) {
-      const active = c === chip;
-      c.classList.toggle("active", active);
-      c.setAttribute("aria-pressed", String(active));
-    }
-    applyLibraryFilters();
-  });
-}
-libSearch?.addEventListener("input", applyLibraryFilters);
-
-// --- 7. Demo-only actions stay honest ---
-for (const btn of $$("[data-connect]")) {
-  btn.addEventListener("click", () => toast("Account linking is demo-only in this build — the seed data stands in for it. 🙏"));
-}
-$("[data-upgrade]")?.addEventListener("click", () => toast("Pro checkout is demo-only here. Imagine unlimited blasts. Feels good, right?"));
-
-// --- 8. Command palette (⌘K / Ctrl+K) + 1–5 screen shortcuts ---
-type PaletteItem = { label: string; icon: string; hint?: string; run: () => void };
-
-const palette = $("[data-palette]");
-const paletteInput = document.querySelector<HTMLInputElement>("[data-palette-input]");
-const paletteList = $("[data-palette-list]");
-let paletteIndex = 0;
-
-const paletteItems: PaletteItem[] = [
-  ...SCREENS.map((k, i) => ({
-    label: config.screenTitles[k] ?? k,
-    icon: NAV_ICONS[k] ?? "→",
-    hint: String(i + 1),
-    run: () => showScreen(k),
-  })),
-  { label: "Toggle theme", icon: "☀", run: () => document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click() },
-  {
-    label: "Run a blast",
-    icon: "🚀",
-    run: () => {
-      showScreen("upload");
-      blastBtn?.focus();
-    },
-  },
-  { label: "Back to landing page", icon: "🏠", run: () => window.location.assign("/") },
-];
-
-function filteredPaletteItems(): PaletteItem[] {
-  const q = (paletteInput?.value ?? "").trim().toLowerCase();
-  return q === "" ? paletteItems : paletteItems.filter((it) => it.label.toLowerCase().includes(q));
-}
-
-function renderPalette(): void {
-  if (!paletteList) return;
-  const items = filteredPaletteItems();
-  if (paletteIndex >= items.length) paletteIndex = Math.max(0, items.length - 1);
-  paletteList.textContent = "";
-  items.forEach((it, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = i === paletteIndex ? "pal-item active" : "pal-item";
-    btn.setAttribute("role", "option");
-    btn.setAttribute("aria-selected", String(i === paletteIndex));
-    const ic = document.createElement("span");
-    ic.textContent = it.icon;
-    const label = document.createElement("span");
-    label.textContent = it.label;
-    btn.appendChild(ic);
-    btn.appendChild(label);
-    if (it.hint) {
-      const kbd = document.createElement("span");
-      kbd.className = "kbd";
-      kbd.style.marginLeft = "auto";
-      kbd.textContent = it.hint;
-      btn.appendChild(kbd);
-    }
-    btn.addEventListener("click", () => {
-      closePalette();
-      it.run();
-    });
-    btn.addEventListener("mousemove", () => {
-      if (paletteIndex !== i) {
-        paletteIndex = i;
-        renderPalette();
-      }
-    });
-    paletteList.appendChild(btn);
-  });
-  if (items.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "px-4 py-6 text-center text-[13px] text-muted";
-    empty.textContent = "Nothing matches. The algorithm giveth not.";
-    paletteList.appendChild(empty);
-  }
-}
-
-function openPalette(): void {
-  if (!palette) return;
-  palette.hidden = false;
-  paletteIndex = 0;
-  if (paletteInput) paletteInput.value = "";
-  renderPalette();
-  paletteInput?.focus();
-}
-
-function closePalette(): void {
-  if (palette) palette.hidden = true;
-}
-
-$("[data-palette-btn]")?.addEventListener("click", openPalette);
-palette?.addEventListener("click", (e) => {
-  if (e.target === palette) closePalette();
-});
-paletteInput?.addEventListener("input", () => {
-  paletteIndex = 0;
-  renderPalette();
-});
-paletteInput?.addEventListener("keydown", (e) => {
-  const items = filteredPaletteItems();
-  if (e.key === "ArrowDown") {
-    e.preventDefault();
-    paletteIndex = Math.min(items.length - 1, paletteIndex + 1);
-    renderPalette();
-  } else if (e.key === "ArrowUp") {
-    e.preventDefault();
-    paletteIndex = Math.max(0, paletteIndex - 1);
-    renderPalette();
-  } else if (e.key === "Enter") {
-    e.preventDefault();
-    const item = items[paletteIndex];
-    if (item) {
-      closePalette();
-      item.run();
-    }
-  }
-});
-
-document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-    e.preventDefault();
-    if (palette?.hidden === false) closePalette();
-    else openPalette();
-    return;
-  }
-  if (e.key === "Escape") {
-    if (palette && !palette.hidden) closePalette();
-    else if (overlay && !overlay.hidden) closeOverlay();
-    return;
-  }
-  // 1–5 jump between screens when not typing in a field.
-  const target = e.target;
-  const typing =
-    target instanceof HTMLElement &&
-    (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.isContentEditable);
-  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  const idx = Number.parseInt(e.key, 10);
-  if (idx >= 1 && idx <= SCREENS.length) {
-    const key = SCREENS[idx - 1];
-    if (key) showScreen(key);
-  }
-});
-
-// Initial paint.
-refreshTotals();
-
-// --- helpers ---
-function readConfig(): DashConfig {
-  const el = document.getElementById("dash-config");
-  const fallback: DashConfig = { targetVideoId: "", destinations: [], screenTitles: {} };
-  if (!el?.textContent) return fallback;
+async function sendFile(file: File) {
+  if (!workspace.storage || transfer || current) return;
+  cancelOpening();
+  const controller = transfer = new AbortController();
+  byId("uploading").hidden = false;
+  byId("dropzone").hidden = byId("recent").hidden = true;
+  byId("upload-name").textContent = file.name;
+  message("upload-error");
+  const progress = (n: number) => {
+    byId<HTMLProgressElement>("progress").value = n;
+    byId("upload-status").textContent = n >= 100 ? "Checking your clip…" : Math.floor(n) + "% uploaded";
+  };
+  progress(0);
   try {
-    return JSON.parse(el.textContent) as DashConfig;
-  } catch {
-    return fallback;
+    const id = await upload(file,progress,controller.signal);
+    const draft = await fetchDraft(id, controller.signal);
+    if (controller.signal.aborted) return;
+    clipRead++;
+    resultRead++;
+    const index = workspace.drafts.findIndex(d => d.id === id);
+    if (index >= 0) workspace.drafts.splice(index, 1);
+    else {
+      workspace.usage.drafts++;
+      workspace.usage.bytes += draft.bytes;
+    }
+    workspace.drafts.unshift(draft);
+    setDraft(draft);
+    clipsChanged();
+    usageChanged();
+    toast("Clip verified. Your private draft is ready.");
+  } catch (e) {
+    message("upload-error", controller.signal.aborted ? "Upload cancelled." : problem(e));
+  } finally {
+    transfer = undefined;
+    byId("uploading").hidden = true;
+    byId("dropzone").hidden = !!current;
+    byId("recent").hidden = !!current || !workspace.drafts.length;
   }
 }
+
+const drop = button("dropzone");
+drop.onclick = () => input("video-file").click();
+input("video-file").onchange = () => {
+  const file = input("video-file").files?.[0];
+  if (file) void sendFile(file);
+  input("video-file").value = "";
+};
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("drag"); };
+drop.ondragleave = () => drop.classList.remove("drag");
+drop.ondrop = (e) => {
+  e.preventDefault();
+  drop.classList.remove("drag");
+  const files = e.dataTransfer?.files;
+  if (files?.length === 1 && files[0]) void sendFile(files[0]);
+  else toast("Drop one clip at a time.", true);
+};
+button("abort").onclick = () => transfer?.abort();
+button("new-draft").onclick = () => openDraft().catch(report);
+button("save").onclick = () => save().then(() => toast("Draft saved.")).catch(report);
+input("title").oninput = edited;
+composer.oninput = edited;
+for (const btn of all("[data-timing]")) btn.onclick = () => { timing(btn.dataset.timing === "later"); edited(); };
+for (const tag of all("[data-zone]")) tag.textContent = zone;
+
+async function review() {
+  if (!current || !selected.size || button("review").disabled) return;
+  if (!input("title").value.trim()) throw new Error("Give this draft a name.");
+  const youtubeCount = selectedYouTubeCount();
+  if (youtubeCount > YOUTUBE_CHANNELS_PER_CLIP) {
+    throw new Error(`You selected ${youtubeCount} YouTube channels. Choose up to ${YOUTUBE_CHANNELS_PER_CLIP} for this clip.`);
+  }
+  const duplicates = PLATFORMS.filter(p => p.key !== "youtube").map(p => {
+    const matching = Array.from(selected).filter(id => account(id)?.provider === p.key &&
+      !(p.key === "facebook" && fields.get(id)?.crosspost));
+    return matching.length > 1 ? p.label + " · " + matching.map(id => account(id)?.handle).join(", ") : "";
+  }).filter(Boolean);
+  if (duplicates.length) throw new Error("Choose one original for each of these networks. Review " + duplicates.join(" / ") + ".");
+  if (composer.querySelector('[data-ready="false"]')) throw new Error("Check the highlighted accounts and wait for current creator settings.");
+  if (["scheduled","deadline"].some(id => (id !== "scheduled" || later) && input(id).value && localInput(epoch(id)) !== input(id).value)) {
+    throw new Error("That local time does not exist. Choose a valid time in " + zone + ".");
+  }
+  cancelOpening();
+  const request = reviewRequest = new AbortController();
+  button("review").disabled = true;
+  document.querySelector<HTMLElement>(".workspace-grid")!.inert = true;
+  try {
+    await save();
+    if (request.signal.aborted) return;
+    const content = readContent();
+    const payload = {id: current.id, revision: current.revision, key: crypto.randomUUID(), content};
+    await api("distribute", {...payload, review:true}, request.signal);
+    if (request.signal.aborted) return;
+    confirmed = workspace.previewOnly ? undefined : payload;
+    button("publish").hidden = !!workspace.previewOnly;
+    const live = workspace.localYouTubeLive && !workspace.previewOnly && youtubeCount === content.targets.length;
+    const scheduled = !!content.scheduledAt;
+    byId("confirmation-heading").textContent = live
+      ? scheduled ? "Schedule YouTube uploads?" : "Publish to YouTube now?"
+      : "Ready for the world?";
+    message("live-visibility", live ? youtubeVisibilitySummary(content.targets) : "");
+    const summary = byId("summary");
+    const player = el("video", "max-h-56 w-full rounded-xl bg-black");
+    player.controls = player.playsInline = true;
+    player.preload = "metadata";
+    player.src = preview.src;
+    preview.pause();
+    const timing = content.scheduledAt ? "Start at " + timestamp(content.scheduledAt) : "Start now";
+    summary.replaceChildren(el("strong", "", current.name), player, el("strong", "", timing));
+    if (youtubeCount > 1) {
+      append(summary, hint(`${youtubeCount} YouTube channels · ${youtubeCount} separate uploads. Check each channel’s visibility below.`));
+    }
+    if (content.deadline) append(summary, hint("Start by " + timestamp(content.deadline)));
+    if (content.defer) append(summary, hint("YouTube may defer until quota resets."));
+    for (const target of content.targets) append(summary, reviewRow(account(target.id)!, target.options, workspace));
+    if (workspace.previewOnly) {
+      append(summary, el("p","text-warn","Preview only. This workspace can connect accounts, save drafts and review posts. Publishing and scheduling are disabled."));
+    } else append(summary, hint("Processing may take a few minutes. Track each destination in Library → Post results."));
+    if (!workspace.previewOnly && youtubeCount) {
+      append(summary, youtubeNotice(scheduled));
+    }
+    const draftOnly = content.targets.every(t => t.options.mode === "draft");
+    const verb = scheduled ? "Schedule" : draftOnly ? "Send draft" : "Publish";
+    const destination = live ? "YouTube channel" : "destination";
+    button("publish").textContent = workspace.previewOnly ? "" : `${verb} · ${content.targets.length} ${destination}${content.targets.length === 1 ? "" : "s"}`;
+    message("publish-error");
+    dialog("confirmation").showModal();
+  } catch (error) {
+    if (!request.signal.aborted) throw error;
+  } finally {
+    reviewRequest = undefined;
+    document.querySelector<HTMLElement>(".workspace-grid")!.inert = false;
+    button("review").disabled = false;
+  }
+}
+
+composer.onsubmit = (e) => {
+  e.preventDefault();
+  void review().catch(error => message("validation", problem(error)));
+};
+dialog("confirmation").onclose = () => {
+  confirmed = undefined;
+  byId("summary").querySelector("video")?.pause();
+  byId("summary").replaceChildren();
+};
+dialog("confirmation").oncancel = e => { if (button("publish").disabled) e.preventDefault(); };
+button("publish").onclick = async () => {
+  if (!confirmed || workspace.previewOnly || button("publish").disabled) return;
+  const close = dialog("confirmation").querySelector<HTMLButtonElement>("[data-close]")!;
+  button("publish").disabled = close.disabled = true;
+  try {
+    await api("distribute",confirmed);
+    dialog("confirmation").close();
+    setDraft();
+    byId<HTMLSelectElement>("job-filter").value = "";
+    libraryView(true);
+    showScreen("library");
+    toast("Request accepted. Watch each result here.");
+    await refreshResults().catch(report);
+  } catch (e) {
+    message("publish-error", problem(e));
+  } finally {
+    button("publish").disabled = close.disabled = false;
+  }
+};
+
+let connecting = false;
+async function startConnect(provider: PlatformKey) {
+  if (connecting) return;
+  if (transfer) return toast("Finish or cancel the upload before connecting an account.", true);
+  if (provider === "x" && !window.confirm("Connect to X? Profile lookup may use API credits. " + workspace.xCost)) return;
+  connecting = true;
+  const name = PLATFORMS.find(p => p.key === provider)!.label;
+  const feedback = "Opening " + name + "…";
+  message("connect-error");
+  message("connect-status", feedback);
+  if (!dialog("link").open) toast(feedback);
+  try {
+    await save();
+    const {url} = await api<{url:string}>("connect", {provider,draft:current?.id});
+    location.assign(url);
+  } catch (e) {
+    connecting = false;
+    message("connect-status");
+    if (dialog("link").open) message("connect-error",problem(e));
+    else report(e);
+  }
+}
+
+async function changeAccount(a: Account, mode: "group" | "disconnect") {
+  const group = mode === "group" ? window.prompt("Group for " + a.handle, a.group)?.trim() : undefined;
+  if (mode === "group" && group === undefined) return;
+  if (mode === "disconnect" && !window.confirm("Disconnect " + a.handle + " and cancel its pending posts?")) return;
+  const result = await api<{ok:boolean;revoked?:boolean}>("account",{id:a.id, action:mode, group});
+  if (result.revoked === false) {
+    toast("Disconnected here. The provider may retain access for other accounts. Manage app permissions on the network.");
+  }
+  await refresh();
+}
+
+function accountsChanged() {
+  accountIndex = indexAccounts(workspace);
+  accounts.clear();
+  for (const {account} of accountIndex) accounts.set(account.id,account);
+  const count = accounts.size;
+  syncSelection = undefined;
+  invalid.add("accounts");
+  invalid.add("upload");
+  byId("account-count").textContent = count + (count === 1 ? " account" : " accounts");
+  button("connect").textContent = button("add-another").textContent = count ? "+ Add another" : "+ Connect account";
+  byId("first-account").hidden = !!count;
+  for (const id of ["providers", "first-providers"]) {
+    const container = byId(id);
+    container.replaceChildren();
+    for (const p of PLATFORMS) {
+      const enabled = workspace.providers[p.key];
+      const btn = action("", () => startConnect(p.key), "dest");
+      btn.disabled = !enabled;
+      const info = el("span", "flex-1");
+      const permission: Record<PlatformKey,string> = {
+        youtube:"View your channel and upload videos", instagram:"Find eligible professional accounts and publish Reels",
+        facebook:"Find Pages you manage and publish Page videos", tiktok:"Access creator details and send approved videos",
+        x:"View your profile, upload media and create posts",
+      };
+      append(info, el("strong","",p.label),hint(enabled ? permission[p.key] : "Unconfigured"));
+      append(btn, badge(p.key), info, el("span","text-acc",enabled ? "Connect →" : "—"));
+      append(container, btn);
+    }
+  }
+}
+
+const invalid = new Set(["accounts","upload","clips","jobs","calendar","analytics"]);
+function drawActive() {
+  const screen = currentScreen();
+  const view = screen === "library" ? (viewingJobs() ? "jobs" : "clips") : screen;
+  if (!invalid.delete(view)) return;
+  const opts = {selected, connect:startConnect, change:(a:Account, mode:"disconnect"|"group") => changeAccount(a,mode).catch(report)};
+  switch (view) {
+    case "upload": syncSelection = accountBrowser("picker",workspace,accountIndex,{...opts, choose}); break;
+    case "accounts": accountBrowser("connections",workspace,accountIndex,opts); break;
+    case "clips": drawLibrary(workspace, id => openDraft(id).catch(report)); break;
+    case "jobs": drawResults(workspace, refreshResults); break;
+    case "calendar": drawCalendar(workspace); break;
+    case "analytics": drawStats(workspace); break;
+  }
+}
+
+function clipsChanged() {
+  invalid.add("clips");
+  const recents = byId("recents");
+  recents.replaceChildren();
+  for (const d of workspace.drafts.slice(0,3)) {
+    append(recents, action(d.content.title || d.name, () => openDraft(d.id).catch(report), "btn-ghost rounded-xl p-3 text-left"));
+  }
+  byId("recent").hidden = !!current || !!transfer || !workspace.drafts.length;
+  drawActive();
+}
+
+function usageChanged() {
+  invalid.add("analytics");
+  const {published,pending} = workspace.usage;
+  byId("usage").textContent = `${published} published · ${pending} pending`;
+  drawActive();
+}
+
+function jobsChanged() {
+  invalid.add("jobs");
+  invalid.add("calendar");
+  for (const btn of all("[data-more-jobs]")) btn.hidden = !workspace.jobsBefore;
+  drawActive();
+}
+
+function drawOverview() {
+  byId("youtube-live").hidden = !workspace.localYouTubeLive || !!workspace.previewOnly;
+  drop.disabled = !workspace.storage;
+  byId("storage-state").textContent = workspace.storage ? "Browse files" : "Private storage is not configured yet";
+  accountsChanged();
+  clipsChanged();
+  usageChanged();
+  jobsChanged();
+}
+
+function fetchWorkspace(params: Record<string,string> = {}) {
+  return api<Workspace>("workspace?" + new URLSearchParams(params));
+}
+
+type Results = Pick<Workspace,"jobs"|"jobsBefore"|"usage"|"quota">;
+type Clips = Pick<Workspace,"drafts"|"before">;
+let fullRead = 0;
+let resultRead = 0;
+let clipRead = 0;
+let polling = false;
+let loadingClips = false;
+let loadingJobs = false;
+async function refresh() {
+  const token = ++fullRead;
+  const resultToken = ++resultRead;
+  const clipToken = ++clipRead;
+  const data = await fetchWorkspace(current ? {draft:current.id} : {});
+  if (token !== fullRead) return;
+  if (resultToken !== resultRead) {
+    data.jobs = workspace.jobs;
+    data.jobsBefore = workspace.jobsBefore;
+    data.usage = workspace.usage;
+    data.quota = workspace.quota;
+  }
+  if (clipToken !== clipRead) {
+    data.drafts = workspace.drafts;
+    data.before = workspace.before;
+  } else {
+    // List responses can contain summaries. Keep a matching hydrated revision
+    // so a refresh doesn't force a second read when reopening the same clip.
+    const cached = new Map(workspace.drafts.map(d => [d.id, d]));
+    data.drafts = data.drafts.map(d => {
+      const previous = cached.get(d.id);
+      return previous && !previous.summary && previous.revision === d.revision ? previous : d;
+    });
+  }
+  workspace = data;
+  drawOverview();
+  if (current) {
+    resetOptions();
+    drawOptions();
+  }
+}
+
+async function refreshResults() {
+  const token = ++resultRead;
+  const {jobs,jobsBefore,usage,quota} = await api<Results>("workspace?scope=results");
+  if (token !== resultRead) return;
+  workspace.usage = usage;
+  workspace.quota = quota;
+  showQuota();
+  usageChanged();
+  if (workspace.jobsBefore !== jobsBefore || JSON.stringify(jobs) !== JSON.stringify(workspace.jobs)) {
+    workspace.jobs = jobs;
+    workspace.jobsBefore = jobsBefore;
+    jobsChanged();
+  }
+}
+
+async function loadMore(jobs: boolean) {
+  if (jobs) {
+    const cursor = workspace.jobsBefore;
+    if (!cursor || loadingJobs) return;
+    loadingJobs = true;
+    const token = ++resultRead;
+    try {
+      const data = await api<Results>("workspace?scope=results&jobsBefore="+encodeURIComponent(cursor));
+      if (token !== resultRead) return;
+      const ids = new Set(workspace.jobs.map(j => j.id));
+      workspace.jobs.push(...data.jobs.filter(j => !ids.has(j.id)));
+      workspace.jobsBefore = data.jobsBefore;
+      jobsChanged();
+    } finally { loadingJobs = false; }
+  } else {
+    const cursor = workspace.before;
+    if (!cursor || loadingClips) return;
+    loadingClips = true;
+    const token = ++clipRead;
+    try {
+      const data = await api<Clips>("workspace?scope=clips&before="+encodeURIComponent(cursor));
+      if (token !== clipRead) return;
+      const ids = new Set(workspace.drafts.map(d => d.id));
+      workspace.drafts.push(...data.drafts.filter(d => !ids.has(d.id)));
+      workspace.before = data.before;
+      clipsChanged();
+    } finally { loadingClips = false; }
+  }
+}
+
+for (const b of all('[data-go="library"]')) b.addEventListener("click", () => libraryView(b.hasAttribute("data-results")));
+for (const b of all("[data-refresh]")) b.onclick = () => refresh().catch(report);
+for (const b of all("[data-more-jobs]")) b.onclick = () => loadMore(true).catch(report);
+button("more-clips").onclick = () => loadMore(false).catch(report);
+button("connect").onclick = () => { message("connect-error"); dialog("link").showModal(); };
+for (const btn of all("[data-profile]")) btn.onclick = () => dialog("profile").showModal();
+for (const btn of all("[data-close]")) btn.onclick = () => btn.closest("dialog")?.close();
+byId<HTMLFormElement>("delete").onsubmit = async e => {
+  e.preventDefault();
+  const form = byId("delete");
+  const submit = form.querySelector("button")!;
+  submit.disabled = true;
+  try {
+    const {url} = await api<{url:string}>("delete",{confirm:"DELETE"});
+    transfer?.abort();
+    transfer = undefined;
+    dirty = false;
+    location.assign(url);
+  } catch (error) {
+    const detail = form.querySelector("p")!;
+    detail.hidden = false;
+    detail.textContent = problem(error);
+    submit.disabled = false;
+  }
+};
+
+window.addEventListener("beforeunload", e => {
+  if (dirty || saving || transfer) e.preventDefault();
+});
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+
+async function init() {
+  const params = new URL(location.href).searchParams;
+  const id = params.get("draft");
+  const initial = document.getElementById("initial-workspace");
+  const embedded: Workspace | null = JSON.parse(initial?.textContent || "null");
+  initial?.remove();
+  workspace = embedded ?? await fetchWorkspace(id ? {draft:id} : {});
+  document.dispatchEvent(new CustomEvent("workspace-theme",{detail:workspace.theme}));
+  const draft = id ? workspace.drafts.find(d => d.id === id) : undefined;
+  message("notice", id && !draft ? "That draft is unavailable. Open a clip from your library." : "");
+  const notice = params.get("notice");
+  if (notice) toast(notice.slice(0, 250));
+  drawOverview();
+  setDraft(draft?.summary ? undefined : draft);
+  const navigate = () => {
+    cancelOpening();
+    reviewRequest?.abort();
+    drawActive();
+  };
+  onLibraryChange(navigate);
+  startNavigation(navigate);
+  if (draft?.summary) void openDraft(draft.id).catch(report);
+  // A refresh only reads durable status. Never infer success from elapsed time.
+  window.setInterval(() => {
+    if (document.hidden || polling || loadingJobs || !workspace.usage.pending) return;
+    if (currentScreen() !== "library" || !viewingJobs() || workspace.jobs.length > 40) return;
+    polling = true;
+    void refreshResults().catch(report).finally(() => polling = false);
+  }, 15000);
+}
+void init().catch(e => {
+  message("notice",problem(e) + " ");
+  append(byId("notice"), action("Reload", () => location.reload()));
+});

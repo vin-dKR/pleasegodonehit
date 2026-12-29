@@ -10,6 +10,10 @@ database_name = "pleasegodonehit"
 database_id = "4b95f9c5-d555-421e-8099-94329a5403da"
 migrations_dir = "migrations"
 
-# ADMIN_SECRET guards the seed/long-run entry points. It is intentionally NOT
-# committed here. Locally it is read from .dev.vars (git-ignored); in production
-# set it as a real secret:  wrangler pages secret put ADMIN_SECRET
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pleasegodonehit-staging-media"
+
+[[queues.producers]]
+binding = "PUBLISH"
+queue = "pleasegodonehit-staging-publish"

@@ -1,0 +1,29 @@
+name = "pleasegodonehit-staging-consumer"
+main = "worker/index.ts"
+compatibility_date = "2026-08-04"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pleasegodonehit"
+database_id = "4b95f9c5-d555-421e-8099-94329a5403da"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pleasegodonehit-staging-media"
+
+[[queues.producers]]
+binding = "PUBLISH"
+queue = "pleasegodonehit-staging-publish"
+
+[[queues.consumers]]
+queue = "pleasegodonehit-staging-publish"
+max_batch_size = 2
+max_batch_timeout = 2
+max_retries = 4
+max_concurrency = 3
