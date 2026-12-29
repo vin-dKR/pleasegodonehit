@@ -1,3 +1,4 @@
+import { mascotNode } from "./brand";
 import type { IconName } from "./icons";
 import { all, append, el, icon } from "./workspace";
 
@@ -102,7 +103,11 @@ function renderPalette(): void {
     btn.addEventListener("pointermove", () => { if (paletteIndex !== i) highlight(i); });
     append(paletteList, btn);
   });
-  if (!paletteItems.length) append(paletteList, el("p", "palette-none", "Nothing matches. The algorithm giveth not."));
+  if (!paletteItems.length) {
+    const none = el("div", "palette-none");
+    append(none, mascotNode({ mood: "oops" }), el("p", "", "Nothing matches. The algorithm giveth not."));
+    append(paletteList, none);
+  }
   highlight(0);
 }
 

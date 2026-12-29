@@ -1,4 +1,5 @@
 import type { Account, Draft, Options } from "../lib/contracts";
+import { mascotNode } from "./brand";
 import { append, byId, calm, el, icon, network, action } from "./workspace";
 
 // ── Drop anywhere ──────────────────────────────────────────────────────────
@@ -96,12 +97,12 @@ export function readiness(targets: Target[], conflicts: string[], focused: strin
   byId("review").classList.toggle("lit", !conflicts.length && !open && !checks);
 }
 
-// ── A small blessing once the server accepts a drop ────────────────────────
-export function bless() {
+// ── The mascot pops up once when the server accepts a drop ─────────────────
+export function celebrate() {
   if (calm()) return;
-  const scene = el("div", "blessing");
+  const scene = el("div", "landed");
   scene.setAttribute("aria-hidden", "true");
-  append(scene, el("span", "blessing-rays"), el("span", "blessing-halo"), el("span", "blessing-clip"));
+  append(scene, mascotNode({ mood: "wow" }));
   append(document.body, scene);
-  window.setTimeout(() => scene.remove(), 1500);
+  window.setTimeout(() => scene.remove(), 1900);
 }

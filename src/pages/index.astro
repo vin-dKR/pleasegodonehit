@@ -1,38 +1,36 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import Icon from "../components/Icon.astro";
-import Logo from "../components/Logo.astro";
+import Mascot from "../components/Mascot.astro";
 import Network from "../components/Network.astro";
-import { PLATFORMS, YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteNav from "../components/SiteNav.astro";
+import { YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
+import podcast from "../assets/clips/podcast.webp";
+import buzzer from "../assets/clips/buzzer.webp";
+import pool from "../assets/clips/pool.webp";
+import standup from "../assets/clips/standup.webp";
+import stream from "../assets/clips/stream.webp";
 
-// Landing is a static marketing page, so content is co-located here. Every
-// picture is built from the same parts as the app, with sample clips.
+// Landing content lives here. The stills are original renders made for this
+// project. Accounts, clips and times are samples, and the page says so.
 const steps = [
-  { title: "Connect your accounts", body: "Sign in, then choose the channels and Pages you control. Add more whenever you want.", at: "00:00" },
-  { title: "Upload once", body: "Drop in a clip, pick your destinations and write a caption that fits each audience.", at: "00:12" },
-  { title: "Give the green light", body: "Check visibility and timing before you publish. Track each post in your library.", at: "00:24" },
+  { title: "Connect your accounts", body: "Sign in, then choose the channels and Pages you control. Add more whenever you want." },
+  { title: "Upload once", body: "Drop in a clip, pick your destinations and write a caption that fits each audience." },
+  { title: "Give the green light", body: "Check visibility and timing before you publish. Track each post in your library." },
 ];
-const captions = [
-  { net: "youtube", kind: "Title", text: "He turned down $2M live on air" },
-  { net: "instagram", kind: "Caption", text: "$2M on the table and he didn’t blink." },
-  { net: "tiktok", kind: "Caption", text: "wait for his answer #podcast #fyp" },
+// One sample drop runs through the hero and the practice demo.
+const drop = [
+  { id: "yt1", net: "youtube", handle: "@clipvault", group: "Podcast clips", field: "Title", text: "He turned down $2M live on air", end: "published", on: true },
+  { id: "yt2", net: "youtube", handle: "@dailyhighlights", group: "Podcast clips", field: "Title", text: "The $2M offer he didn’t take", end: "published", on: false },
+  { id: "ig", net: "instagram", handle: "@clipvault.ig", group: "Podcast clips", field: "Caption", text: "$2M on the table and he didn’t blink.", end: "published", on: true },
+  { id: "tt", net: "tiktok", handle: "@w.moments", group: "Streamers", field: "TikTok inbox", text: "Caption gets written in TikTok", end: "inbox", on: true },
+  { id: "fb", net: "facebook", handle: "Late Night Cuts", group: "Streamers", field: "Caption", text: "He said no to $2M. Watch his face.", end: "failed", on: false },
 ];
-const accounts = [
-  { net: "youtube", handle: "@clipvault", group: "Podcast clips", on: true },
-  { net: "tiktok", handle: "@w.moments", group: "Streamers", on: true },
-  { net: "instagram", handle: "@clipvault.ig", group: "Podcast clips", on: false },
-  { net: "facebook", handle: "Late Night Cuts", group: "Streamers", on: false },
-];
-const week = [
-  { day: "Thu", posts: [] }, { day: "Fri", posts: [["youtube", "5 PM"], ["tiktok", "7 PM"]] },
-  { day: "Sat", posts: [["instagram", "12 PM"]] }, { day: "Sun", posts: [["youtube", "8 PM"], ["facebook", "9 PM"]] },
-] as { day: string; posts: [string, string][] }[];
-const outcomes = [
-  { net: "instagram", handle: "@clipvault.ig", tone: "ok", icon: "check", label: "Published" },
-  { net: "youtube", handle: "@clipvault", tone: "go", icon: "refresh", label: "Processing" },
-  { net: "tiktok", handle: "@w.moments", tone: "warn", icon: "inbox", label: "Finish in TikTok" },
-] as const;
+const picked = drop.filter((d) => d.on);
+const days = ["Thu", "Fri", "Sat", "Sun"];
+const wall = [stream, pool, standup, buzzer, podcast, pool, buzzer, stream, standup, podcast, buzzer, pool];
+
 // Suggested monthly prices to test. The app has no checkout and does not
 // enforce these limits, so the page says so and paid plans have no buy button.
 const plans = [
@@ -41,9 +39,11 @@ const plans = [
   { name: "Clipper Pro", price: 29, accounts: 15, clips: 200, line: "Several pages and a clip habit." },
   { name: "Agency", price: 79, accounts: 40, clips: 600, line: "A full roster, posting daily." },
 ];
-// Where the sliders start. The first plan with room for both gets the halo.
+// Where the sliders start. The first plan with room for both is the match.
 const start = { accounts: 8, clips: 90 };
 const fitting = plans.find((p) => p.accounts >= start.accounts && p.clips >= start.clips)!;
+const at = (value: number, min: number, max: number) => ((value - min) / (max - min)).toFixed(4);
+
 const faqs = [
   { q: "Does signing in let you post?", a: "No. You connect social accounts separately. You can even use a different Google account for YouTube. We only send a post after you review it and choose Publish or Schedule." },
   { q: "Can I connect more than one account?", a: "Yes. Search by handle, filter by network or organize accounts into groups. Each network decides which accounts and permissions are eligible." },
@@ -52,13 +52,6 @@ const faqs = [
   { q: "When will my posts appear?", a: "Choose now or a date in your local time zone. Provider processing, approval and shared quotas can delay a post. Check the library for updates or cancel pending work." },
   { q: "Where can I see what happened?", a: "Open the library to check each result. If one post fails, you can retry that destination when it's safe. TikTok drafts need a final step in TikTok." },
 ];
-const navLinks = [
-  { href: "#how", label: "How it works" },
-  { href: "#features", label: "Features" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
-];
-const words = ["he", "really", "said", "no"];
 ---
 
 <BaseLayout
@@ -66,144 +59,165 @@ const words = ["he", "really", "said", "no"];
   description="Upload a clip once. Choose eligible accounts, preview each post and schedule your release across social networks."
 >
   <div class="site">
-    <nav class="site-nav">
-      <a href="/" class="site-logo" aria-label="PleaseGodOneHit home"><Logo size={32} /></a>
-      <div class="site-links">
-        {navLinks.map((l) => (<a href={l.href} data-spy={l.href.slice(1)}>{l.label}</a>))}
-      </div>
-      <div class="site-actions">
-        <ThemeToggle />
-        <a href="/auth/login" class="btn site-signin">Sign in</a>
-        <button type="button" data-menu-btn class="btn-icon site-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu"><Icon name="menu" size={22} /></button>
-      </div>
-      <div id="mobile-menu" data-menu class="site-menu">
-        {navLinks.map((l) => (<a href={l.href}>{l.label}</a>))}
-        <a href="/auth/login" class="btn btn-ink">Sign in</a>
-      </div>
-    </nav>
+    <SiteNav tone="field" base="" />
 
+    <main id="main">
     <!-- HERO -->
-    <header class="sky">
-      <div class="sky-stars" aria-hidden="true"></div>
-      <div class="sky-in">
-        <div class="sky-copy">
+    <header class="hero on-field">
+      <div class="hero-in">
+        <div class="hero-copy">
           <h1>Upload once. Bless every algorithm.</h1>
           <p>One clip. Your call on every post. Choose accounts on YouTube, Instagram, TikTok, X and Facebook, review each caption and pick the moment.</p>
-          <div class="sky-cta">
-            <a href="/auth/signup" class="btn btn-halo btn-big">Create account</a>
-            <a href="#how" class="btn btn-sky btn-big">See how it works</a>
+          <div class="hero-cta">
+            <a href="/auth/signup" class="btn btn-hit btn-big">Create account</a>
+            <a href="#how" class="btn btn-field btn-big">See how it works <span class="nudge-down"><Icon name="down" /></span></a>
           </div>
-          <p class="sky-note">Availability depends on provider approval and account eligibility.</p>
+          <p class="hero-note"><Icon name="info" size={20} /><span>Availability depends on provider approval and account eligibility.</span></p>
         </div>
 
-        <div class="altar" aria-hidden="true">
-          <div class="rays"></div>
-          <div class="choir">
-            {PLATFORMS.map((p, i) => (<span class="choir-phone" style={`--k:${i - 2}`}><i></i><Network name={p.key} size={30} /></span>))}
-          </div>
-          <div class="relic">
-            <span class="relic-halo back"></span>
-            <div class="relic-clip">
-              <svg viewBox="0 0 270 480" preserveAspectRatio="xMidYMid slice">
-                <defs>
-                  <linearGradient id="room" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a" /><stop offset="1" stop-color="#c22f5e" /></linearGradient>
-                  <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27356f" /><stop offset="1" stop-color="#1b2450" /></linearGradient>
-                </defs>
-                <rect width="270" height="480" fill="url(#room)" />
-                <circle cx="222" cy="92" r="74" fill="#ffc27a" opacity=".55" />
-                <path d="M0 330h270v150H0z" fill="#7c1d4c" opacity=".45" />
-                <!-- guest -->
-                <path d="M30 480c2-92 34-138 104-138s104 46 106 138z" fill="url(#shirt)" />
-                <path d="M110 300h50v48c0 16-50 16-50 0z" fill="#b8693f" />
-                <path d="M88 214c0-46 20-68 48-68s48 22 48 68c0 52-22 96-48 96s-48-44-48-96z" fill="#d98a58" />
-                <path d="M150 148c22 8 34 30 34 66 0 52-22 96-48 96 24-22 34-60 32-98-1-28-6-48-18-64z" fill="#b8693f" opacity=".6" />
-                <path d="M84 214c-8-54 18-84 56-84 36 0 58 26 48 82-6-20-14-32-24-38-22 8-50 6-66-2-8 10-12 24-14 42z" fill="#2a1720" />
-                <path d="M108 222c6-6 16-6 21 0M145 222c6-6 16-6 21 0" stroke="#2a1720" stroke-width="5" stroke-linecap="round" fill="none" />
-                <path d="M118 270c12 8 26 8 37-2" stroke="#6d2c22" stroke-width="5" stroke-linecap="round" fill="none" />
-                <path d="M134 232c-3 12-6 18-2 21" stroke="#b8693f" stroke-width="4" stroke-linecap="round" fill="none" />
-                <!-- microphone -->
-                <path d="M270 414 196 336" stroke="#15161a" stroke-width="10" stroke-linecap="round" />
-                <rect x="158" y="288" width="42" height="66" rx="21" transform="rotate(-44 179 321)" fill="#22242b" />
-                <path d="M163 300l22 23M172 292l22 23" stroke="#4a4e5c" stroke-width="3" stroke-linecap="round" />
-              </svg>
-              <p class="relic-words">{words.map((w, i) => (<span style={`--w:${i}`}>{w}</span>))}</p>
-              <span class="relic-track"><i></i></span>
+        <figure class="reel">
+          <div class="reel-art" role="img" aria-label="Example drop. One podcast clip is picked from a row of clips. It has a YouTube title, an Instagram caption and a TikTok inbox draft, and is approved to go out on Friday at 8 PM.">
+            <div class="clip-row">
+              <span class="still"><img src={buzzer.src} width="640" height="1138" alt="" /></span>
+              <span class="pick">
+                <Mascot class="perch" />
+                <span class="still take">
+                <img src={podcast.src} width="640" height="1138" alt="" fetchpriority="high" />
+                <span class="burned">he really<br />said <em>no</em></span>
+                <span class="take-time">0:34</span>
+                </span>
+              </span>
+              <span class="still"><img src={pool.src} width="640" height="1138" alt="" /></span>
+              <span class="still"><img src={standup.src} width="640" height="1138" alt="" /></span>
+              <span class="still"><img src={stream.src} width="640" height="1138" alt="" /></span>
             </div>
-            <span class="relic-halo front"></span>
+            <div class="slips">
+              {picked.map((d) => (
+                <div class="slip">
+                  <Network name={d.net} size={34} />
+                  <div><small>{d.handle}</small><p>{d.text}</p></div>
+                </div>
+              ))}
+              <div class="slip go"><Icon name="check" size={22} /><div><p>Approved by you</p><small>Goes out Friday, 8:00 PM</small></div></div>
+            </div>
           </div>
-        </div>
+          <figcaption>Example drop with sample accounts</figcaption>
+        </figure>
       </div>
-      <svg class="clouds" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
-        <path class="cloud-3" d="M0 150c60-46 132-40 176-6 34-52 126-60 172-8 40-30 104-26 132 12 62-54 166-50 212 2 44-36 118-34 152 8 50-60 170-66 226-6 44-34 112-30 144 6 52-36 160-34 226 4v98H0z" />
-        <path class="cloud-2" d="M0 196c70-50 150-44 196-8 50-46 140-44 180 6 58-42 150-36 190 8 56-52 164-48 210 4 52-40 138-36 176 6 60-50 158-46 202 4 46-34 196-40 286-8v52H0z" />
-        <path class="cloud-1" d="M0 226c84-34 170-30 226 0 60-34 160-32 214 2 70-34 170-30 222 2 66-36 172-32 226 0 62-32 160-30 214 2 80-34 230-34 338-4v34H0z" />
-      </svg>
     </header>
 
     <!-- HOW -->
     <section id="how" class="wrap how">
       <h2>From camera roll to your next post.</h2>
-      <div class="timeline">
-        <span class="playhead" aria-hidden="true"></span>
-        <div class="ruler" aria-hidden="true">{steps.map((s) => (<span>{s.at}</span>))}</div>
-        <ol class="tracks">
-          {steps.map((s, i) => (
-            <li style={`--i:${i}`}>
-              <div class:list={["segment", "b" + i]} aria-hidden="true">
-                {i === 0 && PLATFORMS.map((p) => (<Network name={p.key} size={34} />))}
-                {i === 1 && (<><span class="mini-clip"></span><span class="wave"></span></>)}
-                {i === 2 && (<><Icon name="check" size={26} /><b>Publish</b></>)}
-              </div>
-              <h3>{s.title}</h3>
-              <p>{s.body}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-
-    <!-- FEATURES -->
-    <section id="features" class="features">
-      <div class="wrap">
-        <h2>One place to plan your next drop.</h2>
-        <div class="bento">
-          <article class="tile tall">
-            <div class="tile-art captions" aria-hidden="true">
-              <span class="cap-clip"></span>
-              <div class="cap-list">
-                {captions.map((c, i) => (<div class="cap" style={`--i:${i}`}><Network name={c.net} size={26} /><div><small>{c.kind}</small><p>{c.text}</p></div></div>))}
-              </div>
-            </div>
-            <h3>One clip, written for each feed</h3>
-            <p>Give every destination its own title, caption, visibility and disclosures. See roughly where each app covers your clip before it goes out.</p>
-          </article>
-          <article class="tile">
-            <div class="tile-art people" aria-hidden="true">
-              {accounts.map((a) => (
-                <div class:list={["dest", a.on && "on"]} data-demo>
-                  <div class="who"><span class="avatar"><span class="avatar-face">{a.handle.replace("@", "").slice(0, 1)}</span><Network name={a.net} size={18} /></span><div class="who-text"><strong>{a.handle}</strong><p class="hint">{a.group}</p></div></div>
-                  <span class="tick"><Icon name="check" size={14} /></span>
-                </div>
+      <ol class="steps">
+        {steps.map((s, i) => (
+          <li>
+            <span class="step-tick"><b>{i + 1}</b></span>
+            <div class:list={["scene", "s" + i]} aria-hidden="true">
+              {i === 0 && picked.map((d) => (
+                <span class="link-row"><Network name={d.net} size={32} /><b>{d.handle}</b><Icon name="check" size={18} /></span>
+              ))}
+              {i === 1 && (
+                <>
+                  <span class="film">{[0, 1, 2, 3, 4, 5].map((n) => (<i style={`background-image:url(${podcast.src});background-position:${12 + n * 13}% ${18 + n * 6}%`}></i>))}</span>
+                  <span class="wave"></span>
+                </>
+              )}
+              {i === 2 && ["Rights are yours", "Music is cleared", "Disclosures are in"].map((t) => (
+                <span class="ok-row"><i><Icon name="check" size={16} /></i>{t}</span>
               ))}
             </div>
+            <h3>{s.title}</h3>
+            <p>{s.body}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="how-more">These are illustrations. <a href="#features" class="link">Try a practice drop with sample accounts</a></p>
+    </section>
+
+    <!-- FEATURES: one connected practice demo -->
+    <section id="features" class="features">
+      <div class="wrap">
+        <div class="demo-head">
+          <h2>One place to plan your next drop.</h2>
+          <div class="demo-tag" data-demo-tag hidden>
+            <p><b>Practice demo.</b> Sample accounts and a sample clip. Nothing here is saved or published.</p>
+            <button type="button" class="btn btn-quiet" data-demo-reset>Start over</button>
+          </div>
+        </div>
+
+        <form class="demo" data-demo>
+          <article class="card c-accounts">
             <h3>Every account you run, in one list</h3>
             <p>Search by handle, filter by network and keep campaigns apart with groups.</p>
-          </article>
-          <article class="tile">
-            <div class="tile-art week" aria-hidden="true">
-              {week.map((d, i) => (<div class:list={["wk", i === 1 && "today"]}><b>{d.day}</b>{d.posts.map(([net, time]) => (<span class="wk-post"><Network name={net} size={18} />{time}</span>))}</div>))}
+            <div class="demo-list" role="group" aria-label="Sample accounts">
+              {drop.map((d) => (
+                <button type="button" class:list={["dest", d.on && "on"]} aria-pressed={d.on ? "true" : "false"} data-pick={d.id} data-end={d.end} disabled>
+                  <Network name={d.net} size={36} />
+                  <span class="who-text"><strong>{d.handle}</strong><span class="hint">{d.group}</span></span>
+                  <span class="tick"><Icon name="check" size={15} /></span>
+                </button>
+              ))}
             </div>
+            <p class="demo-say" data-say="accounts" aria-live="polite">{picked.length} accounts picked</p>
+          </article>
+
+          <article class="card c-captions">
+            <div class="cap-still">
+              <img src={podcast.src} width="640" height="1138" alt="" loading="lazy" />
+              <span class="burned">he really<br />said <em>no</em></span>
+              <span class="cap-over" data-over><b>{picked[0]!.handle}</b><span>{picked[0]!.text}</span></span>
+            </div>
+            <div class="cap-side">
+              <h3>One clip, written for each feed</h3>
+              <p>Give every destination its own title, caption, visibility and disclosures. See roughly where each app covers your clip before it goes out.</p>
+              <fieldset class="caps">
+                <legend class="sr-only">Preview the clip in a feed</legend>
+                {drop.map((d) => (
+                  <label class="cap" data-cap={d.id} hidden={!d.on}>
+                    <input type="radio" name="feed" value={d.id} checked={d === picked[0]} disabled />
+                    <Network name={d.net} size={28} />
+                    <span><small>{d.field}</small><b>{d.text}</b></span>
+                  </label>
+                ))}
+              </fieldset>
+              <p class="demo-say" data-empty hidden>Pick an account to see its post.</p>
+            </div>
+          </article>
+
+          <article class="card c-week">
             <h3>Drop when your audience is up</h3>
             <p>Post now or schedule in your own time zone. Set a campaign deadline and late posts stay home.</p>
+            <fieldset class="week">
+              <legend class="sr-only">Pick a day for the practice drop</legend>
+              {days.map((day) => (
+                <label class="wk">
+                  <input type="radio" name="day" value={day} checked={day === "Fri"} disabled />
+                  <b>{day}</b>
+                  <span class="wk-posts" data-day={day}>{day === "Fri" && picked.map((d) => (<Network name={d.net} size={24} />))}</span>
+                </label>
+              ))}
+            </fieldset>
+            <p class="demo-say" data-say="day" aria-live="polite">Friday, 8:00 PM</p>
           </article>
-          <article class="tile">
-            <div class="tile-art outcomes" aria-hidden="true">
-              {outcomes.map((o) => (<div class="outcome"><Network name={o.net} size={30} /><b>{o.handle}</b><span class:list={["status", "t-" + o.tone, o.icon === "refresh" && "spin"]}><Icon name={o.icon} size={14} />{o.label}</span></div>))}
-            </div>
+
+          <article class="card c-status">
             <h3>Know what actually landed</h3>
             <p>Each post gets its own status, confirmed by the network. Retry one without touching the rest.</p>
+            <ul class="landing-list">
+              {drop.map((d) => (
+                <li data-row={d.id} hidden={!d.on}>
+                  <Network name={d.net} size={32} /><b>{d.handle}</b>
+                  <span class="row-state" data-state><span class="status t-idle">Waiting for you</span></span>
+                </li>
+              ))}
+            </ul>
+            <div class="demo-run">
+              <button type="button" class="btn btn-ink" data-run disabled>Run practice drop</button>
+              <p class="demo-say" data-say="run" aria-live="polite"></p>
+            </div>
           </article>
-        </div>
+        </form>
       </div>
     </section>
 
@@ -214,13 +228,15 @@ const words = ["he", "really", "said", "no"];
           <h2>How big is your flock?</h2>
           <p class="pricing-note">Suggested monthly prices, not final. Checkout isn’t open and plan limits aren’t active yet.</p>
         </div>
-        <form class="fit" data-fit hidden>
-          <label for="fit-accounts"><span>Accounts you run <output for="fit-accounts" data-out="accounts">{start.accounts}</output></span>
-            <input type="range" id="fit-accounts" name="accounts" min="1" max="40" value={start.accounts} />
-          </label>
-          <label for="fit-clips"><span>Original clips a month <output for="fit-clips" data-out="clips">{start.clips}</output></span>
-            <input type="range" id="fit-clips" name="clips" min="5" max="600" step="5" value={start.clips} />
-          </label>
+        <form class="finder" data-fit hidden>
+          {([["accounts", "Accounts you run", 1, 40, 1], ["clips", "Original clips a month", 5, 600, 5]] as const).map(([name, label, min, max, step]) => (
+            <div class="slide" style={`--at:${at(start[name], min, max)}`}>
+              <label for={"fit-" + name}><span>{label}</span><span class="range">{min} to {max}</span></label>
+              <output for={"fit-" + name} data-out={name}>{start[name]}</output>
+              <input type="range" id={"fit-" + name} name={name} min={min} max={max} step={step} value={start[name]} aria-describedby={"caps-" + name} />
+              <span class="stops" id={"caps-" + name}><span class="sr-only">Plan limits: </span>{plans.map((p) => (<i style={`--p:${at(p[name], min, max)}`}>{p[name]}</i>))}</span>
+            </div>
+          ))}
           <p data-verdict aria-live="polite"><b>{fitting.name}</b> has room for that.</p>
         </form>
       </div>
@@ -228,19 +244,26 @@ const words = ["he", "really", "said", "no"];
       <ul class="plans">
         {plans.map((p) => (
           <li class:list={["plan", p === fitting && "fits"]} data-plan={p.name} data-accounts={p.accounts} data-clips={p.clips}>
+            <Mascot class="perch" />
             <h3>{p.name}</h3>
             <p class="plan-price"><b>${p.price}</b> a month</p>
             <p class="plan-line">{p.line}</p>
-            <span class="flock" aria-hidden="true">{Array.from({ length: p.accounts }, (_, i) => (<i class:list={[i < start.accounts && "lit"]}></i>))}</span>
             <dl>
               <div><dt>connected accounts</dt><dd>{p.accounts}</dd></div>
               <div><dt>original clips a month</dt><dd>{p.clips}</dd></div>
             </dl>
+            <span class="flock" aria-hidden="true">{Array.from({ length: p.accounts }, (_, i) => (<i class:list={[i < start.accounts && "lit"]}></i>))}</span>
+            <p class="plan-room" data-room></p>
             {p.price === 0
               ? <a href="/auth/signup" class="btn btn-ink">Create account</a>
-              : <p class="plan-state"><Icon name="clock" size={16} />Not on sale yet</p>}
+              : <p class="plan-state">Not on sale yet</p>}
           </li>
         ))}
+      </ul>
+      <ul class="key" data-key hidden aria-label="What the squares mean">
+        <li><i class="lit"></i>An account you run</li>
+        <li><i></i>A free slot</li>
+        <li><i class="short"></i>Not enough slots for you</li>
       </ul>
 
       <div class="pricing-foot">
@@ -256,35 +279,32 @@ const words = ["he", "really", "said", "no"];
     </section>
 
     <!-- FAQ -->
-    <section id="faq" class="wrap faqs">
-      <h2>Before you hit publish.</h2>
-      <div>
-        {faqs.map((f) => (<details class="faq"><summary>{f.q}<Icon name="plus" size={20} /></summary><div class="faq-body"><p>{f.a}</p></div></details>))}
+    <section id="faq" class="faqs">
+      <div class="wrap">
+        <h2>Before you hit publish.</h2>
+        <div class="faq-list">
+          {faqs.map((f) => (<details class="faq"><summary><span>{f.q}</span><span class="faq-mark"><Icon name="plus" size={24} /></span></summary><div class="faq-body"><p>{f.a}</p></div></details>))}
+        </div>
       </div>
     </section>
 
     <!-- FINAL CTA -->
-    <section class="sky last">
-      <div class="sky-stars" aria-hidden="true"></div>
+    <section class="last on-field">
       <div class="last-in">
-        <span class="last-halo" aria-hidden="true"></span>
-        <h2>Your one hit is out there.</h2>
-        <p>You made the clip. Pick where it lands. You approve every post.</p>
-        <a href="/auth/signup" class="btn btn-halo btn-big">Create your account</a>
+        <div class="last-copy">
+          <h2>Your one hit is out there.</h2>
+          <p>You made the clip. Pick where it lands. You approve every post.</p>
+          <a href="/auth/signup" class="btn btn-hit btn-big">Create your account</a>
+        </div>
+        <Mascot class="last-mascot" mood="wow" />
+        <div class="wall-art" aria-hidden="true">
+          {wall.map((img, i) => (<span class:list={["still", i === 5 && "take"]}><img src={img.src} width="640" height="1138" alt="" loading="lazy" /></span>))}
+        </div>
       </div>
     </section>
+    </main>
 
-    <footer class="foot">
-      <Logo size={26} />
-      <p>© 2026 · Built for the ones still grinding</p>
-      <div>
-        <a href="#how">How</a>
-        <a href="#pricing">Pricing</a>
-        <a href="/privacy">Privacy</a>
-        <a href="#faq">FAQ</a>
-        <a href="/dashboard">Dashboard</a>
-      </div>
-    </footer>
+    <SiteFooter base="" />
   </div>
 
   <script src="../scripts/landing.ts"></script>

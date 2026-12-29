@@ -1,21 +1,37 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Logo from "../components/Logo.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteNav from "../components/SiteNav.astro";
+const sections = [
+  { id: "sign-in", label: "Sign-in and storage" },
+  { id: "publishing", label: "Connecting and publishing" },
+  { id: "deletion", label: "Stopping access and deletion" },
+];
 ---
 <BaseLayout title="Your data and publishing access — PleaseGodOneHit">
-  <main class="prose">
-    <div class="prose-top"><a href="/" aria-label="PleaseGodOneHit home"><Logo /></a><ThemeToggle /></div>
-    <h1>Your data and publishing access</h1>
-    <h2>Sign-in and storage</h2>
-    <p>WorkOS AuthKit verifies your identity. We use your WorkOS ID to isolate your workspace and show your email while signed in. A secure cookie refers to a server session for up to seven days. Logging out ends this session. Your saved drafts, connections and confirmed jobs stay available across devices.</p>
-    <p>Cloudflare stores clips privately in R2. D1 holds your settings, draft metadata, selected destinations, approvals, job history, provider IDs and links. Provider credentials and upload checkpoints are encrypted separately. Incomplete uploads expire after a day of inactivity. We keep ready clips and job history until account deletion. We refresh YouTube profile details or clear them by day 29, and remove YouTube result IDs and links after 29 days or when the connection expires.</p>
-    <h2>Connecting and publishing</h2>
-    <p>Connecting lets us read account identifiers, profile pictures and publishing eligibility. It does not authorize future posts. On confirmation we send the selected clip, captions, disclosures and visibility choices to the chosen services. For supported networks we issue short-lived links to the selected video for processing. A scheduled post may run while you are signed out.</p>
-    <p>We use YouTube API Services. By using them you agree to the <a class="link" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. See the <a class="link" href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can remove access in <a class="link" href="https://security.google.com/settings/security/permissions">Google account permissions</a>.</p>
-    <h2>Stopping access and deletion</h2>
-    <p>Choose Accounts → Disconnect to remove a destination and cancel pending jobs. Where access is shared, we retain authorization for other connected destinations. You can revoke all access in the network’s connected-app settings. A disconnect cannot withdraw a submission that a network already received.</p>
-    <p>Open your profile in the dashboard and confirm Delete account to end all sessions, remove publishing credentials and stop queued work. The background worker removes private uploads and deletes your WorkOS identity. Posts and drafts already delivered to providers remain subject to their controls. Delete them on those services.</p>
-    <p class="mt-10"><a href="/dashboard" class="btn btn-ink">Back to dashboard</a></p>
-  </main>
+  <div class="site">
+    <SiteNav />
+    <main id="main" class="doc">
+      <div class="doc-in">
+        <h1>Your data and publishing access</h1>
+        <nav class="doc-toc" aria-label="On this page">
+          <p>On this page</p>
+          {sections.map((s) => (<a href={"#" + s.id}>{s.label}</a>))}
+        </nav>
+        <article class="doc-body">
+          <h2 id="sign-in">Sign-in and storage</h2>
+          <p>WorkOS AuthKit verifies your identity. We use your WorkOS ID to isolate your workspace and show your email while signed in. A secure cookie refers to a server session for up to seven days. Logging out ends this session. Your saved drafts, connections and confirmed jobs stay available across devices.</p>
+          <p>Cloudflare stores clips privately in R2. D1 holds your settings, draft metadata, selected destinations, approvals, job history, provider IDs and links. Provider credentials and upload checkpoints are encrypted separately. Incomplete uploads expire after a day of inactivity. We keep ready clips and job history until account deletion. We refresh YouTube profile details or clear them by day 29, and remove YouTube result IDs and links after 29 days or when the connection expires.</p>
+          <h2 id="publishing">Connecting and publishing</h2>
+          <p>Connecting lets us read account identifiers, profile pictures and publishing eligibility. It does not authorize future posts. On confirmation we send the selected clip, captions, disclosures and visibility choices to the chosen services. For supported networks we issue short-lived links to the selected video for processing. A scheduled post may run while you are signed out.</p>
+          <p>We use YouTube API Services. By using them you agree to the <a class="link" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. See the <a class="link" href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can remove access in <a class="link" href="https://security.google.com/settings/security/permissions">Google account permissions</a>.</p>
+          <h2 id="deletion">Stopping access and deletion</h2>
+          <p>Choose Accounts → Disconnect to remove a destination and cancel pending jobs. Where access is shared, we retain authorization for other connected destinations. You can revoke all access in the network’s connected-app settings. A disconnect cannot withdraw a submission that a network already received.</p>
+          <p>Open your profile in the dashboard and confirm Delete account to end all sessions, remove publishing credentials and stop queued work. The background worker removes private uploads and deletes your WorkOS identity. Posts and drafts already delivered to providers remain subject to their controls. Delete them on those services.</p>
+          <p><a href="/dashboard" class="btn btn-ink btn-big">Back to dashboard</a></p>
+        </article>
+      </div>
+    </main>
+    <SiteFooter />
+  </div>
 </BaseLayout>

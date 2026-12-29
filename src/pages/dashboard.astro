@@ -4,6 +4,7 @@ import ThemeToggle from "../components/ThemeToggle.astro";
 import EmptyState from "../components/EmptyState.astro";
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
+import Mascot from "../components/Mascot.astro";
 import { YOUTUBE_CHANNELS_PER_CLIP } from "../lib/platforms";
 import type { IconName } from "../scripts/icons";
 const { email } = Astro.locals.user;
@@ -31,7 +32,7 @@ const screenTitles: Record<string, string> = {
   <div class="app">
     <!-- RAIL (desktop) -->
     <aside class="rail">
-      <a href="/" class="rail-logo" aria-label="PleaseGodOneHit, back to landing page"><Logo word={false} size={34} /></a>
+      <a href="/" class="rail-logo" aria-label="PleaseGodOneHit, back to landing page"><Logo as="face" size={52} /></a>
       <nav class="rail-nav" aria-label="Dashboard sections">
         <span class="nav-thumb" aria-hidden="true"></span>
         {navItems.map((n, i) => (
@@ -49,7 +50,7 @@ const screenTitles: Record<string, string> = {
     <!-- MAIN -->
     <main class="main">
       <header class="topbar">
-        <a href="/" class="topbar-logo" aria-label="Back to landing page"><Logo word={false} size={30} /></a>
+        <a href="/" class="topbar-logo" aria-label="Back to landing page"><Logo as="face" size={40} /></a>
         <h1 data-screen-title class="screen-title">{screenTitles.upload}</h1>
         <button type="button" class="beacon" data-go="library" data-results title="See post results">
           <span class="dot" aria-hidden="true"></span>
@@ -80,10 +81,10 @@ const screenTitles: Record<string, string> = {
         <div class="workspace-grid">
           <div class="stage-column">
             <button id="dropzone" class="dropzone" disabled>
-              <span class="drop-art" aria-hidden="true">
-                <span class="drop-halo"></span>
-                <span class="drop-frame"><Icon name="plus" size={26} /></span>
-                <span class="drop-side a"></span><span class="drop-side b"></span>
+              <span class="slot-fan" aria-hidden="true">
+                <Mascot class="perch" />
+                <span class="slot-side l"></span><span class="slot-side r"></span>
+                <span class="slot-front"><Icon name="plus" size={30} /></span>
               </span>
               <span class="drop-copy">
                 <span class="drop-title">Drop your next banger</span>
@@ -98,7 +99,7 @@ const screenTitles: Record<string, string> = {
               <div class="uploading-info">
                 <p class="uploading-percent"><span id="upload-percent">0</span><small>%</small></p>
                 <strong id="upload-name"></strong>
-                <progress id="progress" max="100" value="0" aria-label="Upload progress"></progress>
+                <div class="ride"><Mascot class="rider" /><progress id="progress" max="100" value="0" aria-label="Upload progress"></progress></div>
                 <p id="upload-status" class="hint" role="status"></p>
                 <button id="abort" class="chip">Cancel upload</button>
               </div>
@@ -178,7 +179,7 @@ const screenTitles: Record<string, string> = {
               </div>
               <div class="launch-foot">
                 <p id="validation" class="problem" role="alert" hidden></p>
-                <button id="review" class="btn btn-halo btn-big wide"><span class="go">Review posts</span><Icon name="arrow" /></button>
+                <button id="review" class="btn btn-hit btn-big wide"><span class="go">Review posts</span><Icon name="arrow" /></button>
                 <p id="ready-note" class="ready-note hint" aria-live="polite"></p>
               </div>
             </div>
@@ -197,7 +198,7 @@ const screenTitles: Record<string, string> = {
         </div>
         <div id="connections"></div>
         <div id="first-account" hidden>
-          <EmptyState icon="accounts" title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
+          <EmptyState title="No accounts connected yet" body="Choose a network to get started. You can sign in to a different account than the one you use here." />
           <div id="first-providers" class="provider-list narrow"></div>
         </div>
       </section>
@@ -223,7 +224,7 @@ const screenTitles: Record<string, string> = {
           </label>
           <div id="clips" class="wall"></div>
           <div id="empty-library" hidden>
-            <EmptyState icon="library" title="Your library is empty" body="Upload your next banger to start a private draft.">
+            <EmptyState title="Your library is empty" body="Upload your next banger to start a private draft.">
               <button data-go="upload" class="btn btn-ink mt-5">Upload a clip</button>
             </EmptyState>
           </div>
@@ -253,7 +254,7 @@ const screenTitles: Record<string, string> = {
         <div id="day-strip" class="day-strip" role="group" aria-label="Jump to a day"></div>
         <div id="agenda" class="agenda"></div>
         <div id="empty-calendar" hidden>
-          <EmptyState icon="calendar" title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." />
+          <EmptyState mood="sleep" title="Your calendar is open" body="Choose a date when you review a clip. Each destination will appear here." />
         </div>
         <button class="btn btn-quiet more" data-more-jobs hidden>Load more dates</button>
       </section>
@@ -272,7 +273,7 @@ const screenTitles: Record<string, string> = {
 
   <!-- Drop anywhere on the upload screen -->
   <div id="drop-veil" class="drop-veil" aria-hidden="true" hidden>
-    <span class="drop-art"><span class="drop-halo"></span><span class="drop-frame"><Icon name="upload" size={28} /></span></span>
+    <Mascot mood="wow" size={190} />
     <span class="drop-title">Let it go</span>
   </div>
 
@@ -317,7 +318,7 @@ const screenTitles: Record<string, string> = {
     <div class="review-foot">
       <p id="live-visibility" class="live-visibility" hidden></p>
       <p id="publish-error" class="problem" role="alert" hidden></p>
-      <button class="btn btn-halo btn-big wide" id="publish"></button>
+      <button class="btn btn-hit btn-big wide" id="publish"></button>
     </div>
   </dialog>
 

@@ -6,7 +6,7 @@ import { currentScreen, paletteSource, showScreen, startNavigation } from "./nav
 import { renderOptions, reviewRow, youtubeNotice, youtubeVisibilitySummary } from "./post-options";
 import { player, poster } from "./player";
 import { ago, calm, clock, icon, network, slide, track } from "./workspace";
-import { bless, dropAnywhere, mock, readiness } from "./polish";
+import { celebrate, dropAnywhere, mock, readiness } from "./polish";
 import { drawCalendar, drawLibrary, drawResults, drawStats, libraryView, onLibraryChange, viewingJobs } from "./results";
 import {
   accountBrowser, indexAccounts, append, action, all, api, byId, bytes, el, hint, message, problem, report, timestamp, toast, zone,
@@ -511,7 +511,7 @@ button("publish").onclick = async () => {
     byId<HTMLSelectElement>("job-filter").value = "";
     libraryView(true);
     showScreen("library");
-    bless();
+    celebrate();
     toast("Request accepted. Watch each result here.");
     await refreshResults().catch(report);
   } catch (e) {

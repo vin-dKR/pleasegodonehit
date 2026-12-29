@@ -123,7 +123,9 @@ src/
     distribute.ts        # validation, revision checks and atomic approval
     outbox.ts, quota.ts  # durable dispatch, actions and shared capacity
     workspace.ts         # private library, calendar jobs and usage
-  components/            # Logo, Icon, Network, ThemeToggle, EmptyState
+  assets/clips/          # original rendered stills used on the landing page
+  components/            # Logo, Mascot, SiteNav, SiteFooter, Icon, Network, EmptyState, ThemeToggle
+                         # BrandLab: preview-only logo switcher, see docs/brand.md
   scripts/
     dashboard.ts         # drafts, autosave, uploads, review and publishing
     navigation.ts        # hash routing, number keys and the ⌘K palette
@@ -131,10 +133,12 @@ src/
     post-options.ts      # per-destination fields, counters and review rows
     results.ts           # library wall, grouped results, analytics and calendar
     player.ts            # clip player, hover scrubbing and browser-made posters
-    polish.ts            # drop anywhere, app overlay, readiness and the blessing
+    polish.ts            # drop anywhere, app overlay, readiness and the success moment
+    brand/               # mascots, lettering and the current brand choice
     ask.ts               # in-app confirm and prompt dialogs
     icons.ts             # icon and network mark paths
-    landing.ts           # landing: section spy, mobile menu, pointer tilt
+    site.ts              # public pages: nav, mobile menu, section spy, mascot glances
+    landing.ts           # practice drop simulation and plan finder
   styles/
     global.css           # entry, imports the three files below in order
     base.css             # tokens, type, buttons, fields, status (design system)

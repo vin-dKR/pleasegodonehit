@@ -17,7 +17,7 @@ let root: string;
 test.beforeAll(() => {
   mkdirSync(".astro", {recursive: true});
   root = mkdtempSync(resolve(".astro", "ui-"));
-  for (const path of ["components", "layouts", "styles", "scripts", "lib/platforms.ts", "pages/dashboard.astro", "pages/index.astro", "pages/setup.astro"]) {
+  for (const path of ["assets", "components", "layouts", "styles", "scripts", "lib/platforms.ts", "pages/dashboard.astro", "pages/index.astro", "pages/setup.astro", "pages/privacy.astro", "pages/404.astro"]) {
     cpSync("src/" + path, root + "/src/" + path, {recursive: true});
   }
   cpSync("src/pages/dashboard.astro", root + "/src/pages/embedded.astro");
@@ -80,7 +80,8 @@ async function mount(page: Page, ws: Workspace, embedded=false) {
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (embedded && path === "/dashboard") return route.fulfill({path:root + "/dist/embedded/index.html"});
-    if (path === "/" || path === "/dashboard" || path === "/setup") return route.fulfill({path:root + "/dist" + path + "/index.html"});
+    if (path === "/404") return route.fulfill({status:404,contentType:"text/html",path:root + "/dist/404.html"});
+    if (["/","/dashboard","/setup","/privacy"].includes(path)) return route.fulfill({path:root + "/dist" + path + "/index.html"});
     if (path.startsWith("/_astro/")) return route.fulfill({path:root + "/dist" + path});
     if (path === "/api/workspace") {
       const {jobs,jobsBefore,usage,quota,drafts,before} = ws;
@@ -673,6 +674,92 @@ for (const width of [1366, 390]) {
         await expect(verdict).toHaveText(name + " has room for that.");
         await expect(page.locator("[data-plan].fits")).toHaveCount(1);
         await expect(page.locator("[data-plan].fits")).toHaveAttribute("data-plan",name);
+      }
+      expect(errors).toEqual([]);
+    });
+
+    test("the practice drop is a local simulation that every card follows", async ({page}) => {
+      const {errors,reads} = await mount(page,fixture());
+      const writes: string[] = [];
+      page.on("request", req => { if (req.method() !== "GET") writes.push(req.url()); });
+      await page.goto(origin);
+      const demo = page.locator("[data-demo]");
+      await expect(page.locator("[data-demo-tag]")).toContainText("Nothing here is saved or published.");
+      await expect(demo.locator("[data-row]:visible")).toHaveCount(3);
+      // Picking an account adds its post, its day marker and its result row.
+      const late = demo.getByRole("button",{name:/Late Night Cuts/});
+      await expect(late).toHaveAttribute("aria-pressed","false");
+      await late.click();
+      await expect(late).toHaveAttribute("aria-pressed","true");
+      await expect(demo.locator('[data-say="accounts"]')).toHaveText("4 accounts picked");
+      await expect(demo.locator("[data-row]:visible")).toHaveCount(4);
+      await expect(demo.locator("[data-cap]:visible")).toHaveCount(4);
+      await expect(demo.locator("[data-over]")).toContainText("Watch his face");
+      await expect(demo.locator('[data-day="Fri"] .net')).toHaveCount(4);
+      await demo.locator(".wk").filter({hasText:"Sun"}).click();
+      await expect(demo.locator('[data-day="Sun"] .net')).toHaveCount(4);
+      await expect(demo.locator('[data-say="day"]')).toHaveText("Sunday, 8:00 PM");
+      // The run ends with honest, separate outcomes and a safe retry.
+      await demo.getByRole("button",{name:"Run practice drop"}).click();
+      await expect(demo.locator('[data-say="run"]')).toHaveText("Practice only: 2 published, 1 to finish in TikTok, 1 failed.");
+      await expect(demo.locator('[data-row="fb"]')).toContainText("Failed");
+      await demo.getByRole("button",{name:"Retry this sample post"}).click();
+      await expect(demo.locator('[data-row="fb"]')).toContainText("Published");
+      await expect(demo.locator('[data-row="tt"]')).toContainText("Finish in TikTok");
+      // Clearing every account leaves a clear next step, and reset restores the start.
+      const picked = await demo.locator('[data-pick][aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.getAttribute("data-pick")));
+      expect(picked).toHaveLength(4);
+      for (const id of picked) await demo.locator(`[data-pick="${id}"]`).click();
+      await expect(demo.locator('[data-say="accounts"]')).toHaveText("Pick at least one account");
+      await expect(demo.getByText("Pick an account to see its post.")).toBeVisible();
+      await expect(demo.getByRole("button",{name:"Run practice drop"})).toBeDisabled();
+      await page.locator("[data-demo-reset]").click();
+      await expect(demo.locator("[data-row]:visible")).toHaveCount(3);
+      await expect(demo.getByRole("button",{name:"Run practice drop"})).toBeEnabled();
+      expect(writes).toEqual([]);
+      expect(reads).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
+    test("public pages share one brand, readable text and a menu that gets out of the way", async ({page}) => {
+      const {errors} = await mount(page,fixture());
+      for (const path of ["/","/privacy","/setup","/404"]) {
+        await page.goto(origin+path);
+        await expect(page.getByRole("link",{name:"PleaseGodOneHit home"}).first()).toBeVisible();
+        await expect(page.locator(".site-nav .masc svg")).toHaveCount(1);
+        await expect(page.locator("h1")).toHaveCount(1);
+        // The logo switcher belongs to local previews only.
+        await expect(page.locator("[data-lab]")).toHaveCount(0);
+        const facts = await page.evaluate(() => ({
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          tiny: Array.from(document.querySelectorAll<HTMLElement>("body *")).filter(e => e.offsetWidth && e.checkVisibility() && !e.closest(".sr-only") &&
+            Array.from(e.childNodes).some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13).length,
+          endless: document.getAnimations().filter(a => a.effect?.getTiming().iterations === Infinity).length,
+        }));
+        expect(facts, path).toEqual({overflow:0,tiny:0,endless:0});
+      }
+      await page.goto(origin+"/privacy");
+      await expect(page.locator(".doc-body")).toContainText("Provider credentials and upload checkpoints are encrypted separately.");
+      await page.locator(".doc-toc").getByRole("link",{name:"Stopping access and deletion"}).click();
+      await expect(page.locator("#deletion")).toBeInViewport();
+      const footer = page.getByRole("navigation",{name:"Footer"});
+      for (const [name,href] of [["How it works","/#how"],["Features","/#features"],["Pricing","/#pricing"],["FAQ","/#faq"],["Dashboard","/dashboard"],["Sign in","/auth/login"],["Create account","/auth/signup"],["Privacy","/privacy"]] as const) {
+        await expect(footer.getByRole("link",{name,exact:true})).toHaveAttribute("href",href);
+      }
+      if (width < 900) {
+        await page.goto(origin);
+        const menu = page.locator("[data-menu-btn]");
+        await menu.click();
+        await expect(menu).toHaveAttribute("aria-expanded","true");
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#mobile-menu")).toBeHidden();
+        await expect(menu).toBeFocused();
+        await menu.click();
+        await page.locator("#mobile-menu").getByRole("link",{name:"Pricing"}).click();
+        await expect(page.locator("#mobile-menu")).toBeHidden();
+        await expect(page.locator("#pricing h2")).toBeInViewport();
+        const top = await page.locator("#pricing h2").evaluate(h => h.getBoundingClientRect().top);
+        expect(top).toBeGreaterThan(70);
       }
       expect(errors).toEqual([]);
     });
